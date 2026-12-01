@@ -114,7 +114,11 @@
   function pullState(p) {
     if (!isUnlocked(p)) return { ok: false, why: 'lock', need: p.unlock - S.ptEarned };
     if (p.cost && S.pt < p.cost) return { ok: false, why: 'pt', need: p.cost - S.pt };
-    if (p.newOnly && dataReady && !unownedPool().length) return { ok: false, why: 'comp' };
+    if (p.newOnly && dataReady) {
+      const left = unownedPool().length;
+      if (!left) return { ok: false, why: 'comp' };
+      if (left < p.n) return { ok: false, why: 'few', left };
+    }
     return { ok: true };
   }
 
@@ -123,7 +127,7 @@
     if (!dataReady) { toast('データを読み込み中です…'); return; }
     const st = pullState(def);
     if (!st.ok) {
-      toast(st.why === 'lock' ? `累計${def.unlock}ptで解禁されます（あと${st.need}pt）` : st.why === 'pt' ? `ptが足りません（あと${st.need}pt）` : 'もう全員持っています！');
+      toast(st.why === 'lock' ? `累計${def.unlock}ptで解禁されます（あと${st.need}pt）` : st.why === 'pt' ? `ptが足りません（あと${st.need}pt）` : st.why === 'few' ? `未所持が残り${st.left}体のため、${def.n}連は引けません（未所持キャラ確定で引いてください）` : 'もう全員持っています！');
       return;
     }
     SFX.unlock();
@@ -454,8 +458,8 @@
       $('#resGrid').innerHTML = res.map((r, i) => `<div class="res-item" style="--d:${i * 60}ms">${miniHTML(r.c, { isNew: r.isNew, pt: r.pt })}</div>`).join('');
       $('#resBtns').innerHTML = CFG.pulls.map(p => {
         const st = pullState(p);
-        const label = p.id === 'single' ? 'もう1枚' : p.newOnly ? '未所持確定' : p.label;
-        const sub = st.why === 'lock' ? `🔒 あと${st.need}pt` : st.why === 'comp' ? 'コンプ！' : p.cost ? p.cost + 'pt' : '無料';
+        const label = p.id === 'single' ? 'もう1枚' : p.newOnly ? (p.n > 1 ? '未所持' + p.n + '連' : '未所持確定') : p.label;
+        const sub = st.why === 'lock' ? `🔒 あと${st.need}pt` : st.why === 'comp' ? 'コンプ！' : st.why === 'few' ? '残り不足' : p.cost ? p.cost + 'pt' : '無料';
         return `<button class="pull small p-${p.id}${p.newOnly ? ' p-new' : ''}" data-k="${p.id}" ${st.ok ? '' : 'disabled'}><span class="pl">${esc(label)}</span><span class="pc">${sub}</span></button>`;
       }).join('') + `<button class="btn close-btn" id="resClose">閉じる</button>`;
       $$('.unlock-banner').forEach(x => x.remove());
@@ -504,11 +508,12 @@
   function renderPullBtns() {
     $('#pullBtns').innerHTML = CFG.pulls.map(p => {
       const st = pullState(p);
-      const g = p.newOnly ? `<small>まだ持っていないキャラが必ず出る${dataReady ? `（残り${unownedPool().length}体）` : ''}</small>`
+      const g = p.newOnly ? `<small>まだ持っていないキャラが${p.n > 1 ? p.n + '枚' : ''}必ず出る${dataReady ? `（残り${unownedPool().length}体）` : ''}</small>`
         : p.guarantee ? `<small>${p.guarantee}以上1枚確定</small>` : '<small>何回でも引ける</small>';
       let pc;
       if (st.why === 'lock') pc = `🔒 あと${st.need}pt`;
       else if (st.why === 'comp') pc = 'コンプリート！';
+      else if (st.why === 'few') pc = `残り${st.left}体のため不可`;
       else if (p.cost) pc = `${p.cost}pt` + (st.why === 'pt' ? `（あと${st.need}）` : '');
       else pc = p.unlock ? '解禁済み・無料' : '無料';
       const prog = st.why === 'lock' ? `<span class="unlock-bar"><i style="width:${Math.min(100, S.ptEarned / p.unlock * 100)}%"></i></span><small>累計${p.unlock}ptで解禁</small>` : g;

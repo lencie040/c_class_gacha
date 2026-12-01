@@ -161,5 +161,6 @@ window.GACHA_CONFIG = {
     { id: 'five',   n: 5,  label: '5連',  unlock: 50,  guarantee: 'R' },
     { id: 'ten',    n: 10, label: '10連', unlock: 150, guarantee: 'SR' },
     { id: 'newcard', n: 1, label: '未所持キャラ確定', cost: 30, newOnly: true },
+    { id: 'new10', n: 10, label: '未所持キャラ確定10連', cost: 300, newOnly: true },
   ],
 };
