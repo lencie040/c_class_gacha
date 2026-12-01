@@ -28,6 +28,7 @@
   function cardColors(c) {
     let cs = c.colors.map(colorHex).filter(Boolean);
     if (!cs.length) cs = c.types.map(t => TYPE[t]).filter(Boolean); // カラー未記入ならタイプ色
+    if (!cs.length && c.palette) cs = c.palette.slice();            // リア友はグループの色
     while (cs.length < 3) cs.push(cs[cs.length - 1] || '#8a86a8');
     return cs;
   }
@@ -36,7 +37,7 @@
     return `--c1:${a};--c2:${b};--c3:${d}`;
   }
   function art(c, { locked = false } = {}) {
-    if (c.img) {
+    if (c.img && !(locked && c.schema === 'five')) { // 背景つきの絵は影絵にできないので未所持は「？」
       return `<img class="c-img${c.imgTinted ? ' tint' : ''}" src="${esc(c.img)}" alt="" loading="lazy" decoding="async" draggable="false" onerror="this.parentNode.classList.add('noimg');this.remove()">`
         + `<div class="c-kanji">${esc(locked ? '？' : (c.kanji || c.name[0] || '？'))}</div>`;
     }
@@ -44,8 +45,38 @@
   }
   const nameLen = s => Math.max(4, [...s].reduce((a, ch) => a + (/[\x20-\x7e｡-ﾟ]/.test(ch) ? 0.55 : 1), 0));
 
+  const fmtNum = (v, d = 1) => Number(v).toLocaleString('ja-JP', { maximumFractionDigits: d });
+
+  /* 5ステータス＋IQ方式（リア友）のカード */
+  function fiveCardHTML(c, opts) {
+    const r = c.rarity;
+    const names = CFG.five.stats;
+    const stats = names.map((n, i) => {
+      const v = c.five[i];
+      return `<div class="st"><b>${esc(n)}</b><i style="--v:${Math.min(1, v / c.statMax).toFixed(3)}"></i><span>${fmtNum(v, 0)}</span></div>`;
+    }).join('') + `<div class="st iq"><b>IQ</b><i style="--v:${Math.min(1, Math.max(0, (c.iq - 60) / 140)).toFixed(3)}"></i><span>${fmtNum(c.iq, 0)}</span></div>`;
+    const tags = [c.team, c.term, c.world].filter(t => t && t !== '—').map(t => `<span class="ty tag">${esc(t)}</span>`).join('');
+    return `<div class="card five${opts.cls ? ' ' + opts.cls : ''}" data-r="${r}" data-id="${esc(c.id)}" data-src="${esc(c.src)}" style="${styleVars(c)};--oc:${c.ownerColor || '#fff'}">
+  <div class="c-frame">
+    <div class="c-panel">
+      <div class="c-head">
+        <span class="c-rb">${r}</span>
+        <span class="c-name" style="--nl:${nameLen(c.name).toFixed(2)}">${esc(c.name)}</span>
+        <span class="c-rank grp"><small>No.</small>${esc(c.no)}</span>
+      </div>
+      <div class="c-art"><div class="c-art-bg"></div>${art(c)}<span class="c-no grp-mark">${esc(c.mark)}</span></div>
+      <div class="c-types">${tags}</div>
+      <div class="c-stats five">${stats}</div>
+      <div class="c-foot"><span class="c-total">${esc(c.totalLabel)} <b>${fmtNum(c.total)}</b></span><span class="c-own">${esc(c.mark)}</span></div>
+    </div>
+    <div class="holo"></div><div class="glare"></div>
+  </div>
+</div>`;
+  }
+
   /* フルサイズのカード */
   function cardHTML(c, opts = {}) {
+    if (c.schema === 'five') return fiveCardHTML(c, opts);
     const r = c.rarity;
     const stats = ['H', 'A', 'B', 'C', 'D', 'S'].map(k => {
       const v = c.stats[k];
@@ -64,7 +95,7 @@
       <div class="c-art"><div class="c-art-bg"></div>${art(c)}<span class="c-no">No.${esc(c.no)}</span>${c.isShiny ? '<span class="c-shiny">✦色違い</span>' : ''}</div>
       <div class="c-types">${types}<span class="c-tribe">${esc(c.tribe)}</span></div>
       <div class="c-stats">${stats}</div>
-      <div class="c-foot"><span class="c-total">合計種族値 <b>${c.total}</b></span><span class="c-own" ${showOwner ? `style="--oc:${c.ownerColor || '#fff'}"` : 'hidden'}>by ${esc(c.owner)}</span></div>
+      <div class="c-foot"><span class="c-total">合計種族値 <b>${c.total}</b></span><span class="c-own" ${showOwner ? `style="--oc:${c.ownerColor || '#fff'}"` : 'hidden'}>${esc(c.mark || c.owner)}</span></div>
     </div>
     <div class="holo"></div><div class="glare"></div>
   </div>
@@ -75,13 +106,14 @@
   function miniHTML(c, opts = {}) {
     const locked = !!opts.locked;
     const shinyOwned = !!opts.shinyOwned;
-    return `<button class="card mini${locked ? ' locked' : ''}${c.isShiny ? ' shiny' : ''}" data-r="${c.rarity}" data-id="${esc(c.id)}" style="${styleVars(c)}" aria-label="${locked ? '未所持' : esc(c.name)}">
+    const five = c.schema === 'five';
+    return `<button class="card mini${five ? ' five' : ''}${locked ? ' locked' : ''}${c.isShiny ? ' shiny' : ''}" data-r="${c.rarity}" data-id="${esc(c.id)}" style="${styleVars(c)};--oc:${c.ownerColor || '#fff'}" aria-label="${locked ? '未所持' : esc(c.name)}">
   <div class="c-frame">
     <div class="c-panel">
       <div class="c-art"><div class="c-art-bg"></div>${art(c, { locked })}</div>
       <div class="m-name">${locked ? '？？？' : esc(c.name)}</div>
       <span class="c-rb">${c.rarity}</span>
-      <span class="m-rank">${esc(c.rankLabel)}</span>
+      <span class="m-rank${five ? ' grp' : ''}">${esc(five ? c.mark : c.rankLabel)}</span>
       <span class="m-no">${esc(c.no)}</span>
       ${opts.count > 1 ? `<span class="m-cnt">×${opts.count}</span>` : ''}
       ${shinyOwned ? '<span class="m-shiny" title="色違い所持">✦</span>' : ''}

@@ -27,36 +27,54 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 
 ## ガチャに出るキャラ
 
-- データは [スプレッドシート](https://docs.google.com/spreadsheets/d/1v2nMhZftw4EIEVcpOMluSK8nlz62roy7OMkh23AyvE4/edit?gid=0) から自動取得します
+| グループ | ステータス表記 | データの取得元 |
+|---|---|---|
+| lencie | 種族値（H・A・B・C・D・S）＋ランク | [スプレッドシート](https://docs.google.com/spreadsheets/d/1v2nMhZftw4EIEVcpOMluSK8nlz62roy7OMkh23AyvE4/edit?gid=0)＋[oc_zukan/illust](https://github.com/lencie040/oc_zukan/tree/main/illust) |
+| 風神姫プロダクション | 体力・パワー・ガード・コミュ力・学力＋IQ／総合評価 | [サイト](https://yumenyan.github.io/fuujinki/)が読んでいるデータ（GAS → スプレッドシート） |
+| 松電キャラクターズ | 体力・パワー・ガード・コミュ力・学力＋IQ／合計能力値 | [サイト](https://maho0207.github.io/matsuden_characters/)が読んでいるデータ（GAS） |
+| 白鉄ガールズ | 体力・パワー・ガード・コミュ力・学力＋IQ／評価値 | [サイト](https://shirotetsu-shiojima.github.io/shirotetsu-girls/)のCSV |
+
+カードの表記はグループごとに変わります。リア友のキャラは各サイトと同じ「5ステータス＋IQ」で表示し、イラストも各サイトと同じ画像を使います。
+
+### lencie のキャラ
 - **種族値（H〜S）が書かれていないキャラは出ません**（合計種族値が 0 のものも除外）
 - **EV**（全界番号が `EV-` で始まる）と **覚醒**（`[覚醒]`）は出ません
 - **`[CC]` は色違い** として扱います。元のキャラが出たとき、超低確率（初期値 1%）で色違いになります
-- イラストは [oc_zukan/illust](https://github.com/lencie040/oc_zukan/tree/main/illust) から全界番号で自動的に探します（`0001.png` など）。色違いの絵（`0001[CC].png`）が無いときは、元の絵の色を変えて表示します
+- イラストは全界番号で自動的に探します（`0001.png` など）。色違いの絵（`0001[CC].png`）が無いときは、元の絵の色を変えて表示します
+
+### リア友のキャラ
+- ランクが無いので、**グループ内の総合評価（合計能力値・評価値）の順位**でレア度を決めます
+  （上位2%がLR、次の4%がUR、8%がSSR、20%がSR、30%がR、残りがN。`js/config.js` の `five.rarityShare` で変更可）
+- 能力値（5ステータス・IQ）が書かれていないキャラは出ません
 
 ### データの更新
+- サイトを開くたびに、各グループの最新データを取りに行きます
+- 取れなかったときのために `data/<グループ>.json` にコピーを置いています。GitHub Actions（`.github/workflows/update-data.yml`）が 3 時間ごとに更新します。Actions タブの「キャラデータ更新」→「Run workflow」で今すぐ更新することもできます
 
-- サイトを開くたびに、スプレッドシートとイラスト一覧の最新を取りに行きます
-- 取れなかったときのために、`data/` にコピーを置いています。GitHub Actions（`.github/workflows/update-data.yml`）が 3 時間ごとに更新します。Actions タブの「キャラデータ更新」→「Run workflow」で今すぐ更新することもできます
+## グループを追加する
 
-## C組の友達のオリキャラを追加する
-
-`js/config.js` の `sources` に1つ足すだけです。
+`js/config.js` の `sources` に1つ足します。5ステータス方式なら例えばこう書きます。
 
 ```js
 {
-  id: 'friend1',            // かぶらない英数字
-  owner: '○○',             // 表示名
-  color: '#7fd4ff',         // オーナーの色
+  id: 'newgroup',                 // かぶらない英数字
+  owner: 'グループ名',
+  mark: '短い名前',               // カードに出る
+  color: '#7fd4ff',
+  palette: ['#1e9bd7', '#8fdcf8', '#0c5f8a'], // カードの色
   enabled: true,
-  sheet: { id: 'スプレッドシートのID', gid: '0' },
-  illust: { repo: 'ユーザー名/リポジトリ名', branch: 'main', path: 'illust' },
-  columns: { name: 'キャラクター名' }, // 列名が違うときだけ
+  schema: 'five',
+  site: 'https://…',
+  fetch: [{ format: 'csv', url: 'CSVのURL', check: '体力' }],
+  columns: { no: '番号', name: '名前', total: '総合評価', img: '画像URL' }, // 列名が違うときだけ
+  totalLabel: '総合評価',
+  statMax: 1000,                  // バーの上限（'auto' で自動）
 },
 ```
 
-- スプレッドシートは共有設定を「リンクを知っている全員が閲覧可」にしてください
-- ランク列は、セルの中の数字部分を読みます（`ランク7` のような書き方でもOK）
-- オーナーが2人以上になると、図鑑にオーナー絞り込みとオーナー別の達成率が出ます
+- `format` は `csv`（表）、`gas-table`（`{cols, rows}` 形式の JSON）、`gas-characters`（松電形式の JSON）に対応しています
+- スプレッドシートを使う場合は、共有設定を「リンクを知っている全員が閲覧可」にしてください
+- 図鑑にはグループの絞り込みと、グループ別の達成率が出ます
 
 ## ファイル構成
 

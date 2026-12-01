@@ -227,6 +227,21 @@ textarea { width: 100%; margin-top: 10px; font-size: 12px; word-break: break-all
 .c-total b { font-family: var(--disp); font-weight: 400; font-size: 4.2cqw; color: #fff3b0; }
 .c-own { color: var(--oc); font-weight: 800; }
 
+/* 5ステータス＋IQ方式（リア友） */
+.c-stats.five { grid-template-columns: repeat(2, 1fr); gap: .9cqw 3cqw; padding: 1.6cqw 2.4cqw; }
+.c-stats.five .st { grid-template-columns: 11.5cqw 1fr 8.2cqw; font-size: 3cqw; }
+.c-stats.five .st b { font-family: var(--font); font-weight: 800; font-size: 2.9cqw; white-space: nowrap; letter-spacing: -.04em; }
+.c-stats.five .st.iq b { font-family: var(--disp); font-weight: 400; color: #fff3b0; }
+.c-stats.five .st.iq i::after { background: linear-gradient(90deg, #ffd23a, #fff); }
+.ty.tag { background: color-mix(in srgb, var(--oc) 55%, #1a1033); max-width: 34cqw; overflow: hidden; text-overflow: ellipsis; }
+.c-rank.grp { font-family: var(--font); font-weight: 800; font-size: 4cqw; flex-direction: row; align-items: baseline; gap: .6cqw; border-color: color-mix(in srgb, var(--oc) 70%, #fff); }
+.c-rank.grp small { font-size: 2.4cqw; }
+.c-no.grp-mark { font-size: 3.2cqw; background: color-mix(in srgb, var(--oc) 75%, #000); color: #fff; letter-spacing: .05em; }
+.card.five .c-own { color: var(--oc); }
+.card.five .c-img { object-fit: cover; object-position: center 18%; padding: 0; filter: none; }
+.m-rank.grp { font-family: var(--font); font-weight: 800; font-size: 6.6cqw; background: color-mix(in srgb, var(--oc) 70%, #000); }
+.rb.owner { min-width: 0; }
+
 /* ホロ・グレア */
 .holo, .glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 5; }
 .glare { background: radial-gradient(circle at var(--mx, 30%) var(--my, 20%), rgba(255, 255, 255, .45), transparent 45%); mix-blend-mode: soft-light; opacity: .7; }

@@ -1,5 +1,7 @@
 /* =========================================================
- * データ取得：スプレッドシート（CSV）とイラスト一覧（GitHub）
+ * データ取得
+ *  - lencie：スプレッドシート（CSV）＋ oc_zukan のイラスト一覧
+ *  - リア友：各サイトが読んでいるデータ（GAS の JSON / CSV）
  * 1) まず手元の保存データ or 同梱スナップショットで即表示
  * 2) 裏で最新データを取りに行き、取れたら差し替え
  * ========================================================= */
@@ -14,7 +16,7 @@
   function parseCSV(text) {
     const rows = [];
     let row = [], f = '', q = false;
-    text = text.replace(/^﻿/, '');
+    text = String(text).replace(/^﻿/, '');
     for (let i = 0; i < text.length; i++) {
       const ch = text[i];
       if (q) {
@@ -31,34 +33,58 @@
     if (f !== '' || row.length) { row.push(f); rows.push(row); }
     return rows;
   }
-  function toObjects(rows) {
-    const head = (rows[0] || []).map(h => h.trim());
-    return rows.slice(1).map(r => {
+  function tableToObjects(head, rows) {
+    head = head.map(h => String(h ?? '').trim());
+    return rows.map(r => {
       const o = {};
-      head.forEach((h, i) => { if (h && !(h in o)) o[h] = (r[i] || '').trim(); });
+      head.forEach((h, i) => { if (h && !(h in o)) o[h] = String(r[i] ?? '').trim(); });
       return o;
     });
+  }
+  /* 取得した文字列 → 行オブジェクトの配列（列名: 値） */
+  function rowsFrom(format, text) {
+    if (format === 'csv') {
+      const rows = parseCSV(text);
+      return tableToObjects(rows[0] || [], rows.slice(1));
+    }
+    const j = JSON.parse(text);
+    if (format === 'gas-table') {
+      const t = (j.data && j.data.members) || j.members || j;
+      return tableToObjects(t.cols || [], t.rows || []);
+    }
+    if (format === 'gas-characters') {
+      const names = CFG.five.stats;
+      return (j.characters || []).map(c => {
+        const o = {
+          '番号': c.no, '期': c.ki != null && c.ki !== '' ? c.ki + '期' : '', '所属': c.team, '名前': c.name, '読み': c.yomi,
+          '登場': c.added, '誕生日': c.month ? `${c.month}月${c.day}日` : '', '身長': c.height,
+          'IQ': c.iq, '合計能力値': c.total, '画像URL': c.image, 'ひとこと': c.hitokoto, '説明': c.description,
+        };
+        names.forEach((n, i) => { o[n] = Array.isArray(c.stats) ? c.stats[i] : ''; });
+        for (const k in o) o[k] = String(o[k] ?? '').trim();
+        return o;
+      });
+    }
+    throw new Error('未対応の形式: ' + format);
   }
 
   /* ---------- 取得 ---------- */
   function withTimeout(p, ms) {
     return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
   }
-  async function fetchSheet(src, nameCol) {
-    const base = 'https://docs.google.com/spreadsheets/d/' + src.sheet.id;
-    const gid = encodeURIComponent(src.sheet.gid || '0');
-    const urls = [base + '/export?format=csv&gid=' + gid, base + '/gviz/tq?tqx=out:csv&gid=' + gid];
+  async function fetchSource(src) {
     let lastErr;
-    for (const u of urls) {
+    for (const f of src.fetch || []) {
       try {
-        const r = await withTimeout(fetch(u, { cache: 'no-store' }), 15000);
+        const r = await withTimeout(fetch(f.url, { cache: 'no-store' }), 20000);
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        const t = await r.text();
-        if (t.includes(nameCol)) return t;
-        throw new Error('列が見つかりません');
+        const text = await r.text();
+        if (f.check && !text.includes(f.check)) throw new Error('形式が違います');
+        rowsFrom(f.format, text); // 読めるか確認
+        return { format: f.format, text };
       } catch (e) { lastErr = e; }
     }
-    throw lastErr || new Error('取得失敗');
+    throw lastErr || new Error('取得先がありません');
   }
   async function fetchIllustList(src) {
     const il = src.illust;
@@ -71,18 +97,14 @@
     return j.filter(x => x.type === 'file').map(x => x.name);
   }
   async function fetchSnapshot(src) {
-    const v = '?t=' + Math.floor(Date.now() / 36e5); // 1時間単位でキャッシュを破棄
-    const [c, i] = await Promise.allSettled([
-      fetch('data/' + src.id + '.csv' + v).then(r => r.ok ? r.text() : Promise.reject(r.status)),
-      fetch('data/' + src.id + '.illust.json' + v).then(r => r.ok ? r.json() : Promise.reject(r.status)),
-    ]);
-    return {
-      csv: c.status === 'fulfilled' ? c.value : '',
-      illust: i.status === 'fulfilled' ? (i.value.files || i.value) : [],
-    };
+    try {
+      const r = await fetch('data/' + src.id + '.json?t=' + Math.floor(Date.now() / 36e5));
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) { return null; }
   }
 
-  /* ---------- イラスト ---------- */
+  /* ---------- 画像URL ---------- */
   const EXT_PRI = { png: 0, webp: 1, jpg: 2, jpeg: 2, gif: 3, svg: 4 };
   function illustMap(names) {
     const best = new Map();
@@ -103,6 +125,18 @@
     const path = il.path ? il.path.replace(/^\/|\/$/g, '') + '/' : '';
     return `https://raw.githubusercontent.com/${il.repo}/${il.branch || 'main'}/${path}${encodeURIComponent(file)}`;
   }
+  /* シートに書かれた画像URLを、そのまま表示できる形に（各サイトと同じ変換） */
+  function imgUrl(u) {
+    u = String(u || '').trim();
+    if (!u) return '';
+    const hl = u.match(/^=?\s*(?:HYPERLINK|IMAGE)\(\s*"([^"]+)"/i); if (hl) u = hl[1];
+    let m = u.match(/^https?:\/\/(?:www\.)?github\.com\/([^/]+)\/([^/]+)\/(?:blob|raw)\/(.+?)(?:\?.*)?$/i);
+    if (m) return `https://raw.githubusercontent.com/${m[1]}/${m[2]}/${m[3]}`;
+    m = u.match(/(?:drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=|thumbnail\?(?:.*&)?id=)|googleusercontent\.com\/d\/)([\w-]{10,})/i);
+    if (m) return `https://lh3.googleusercontent.com/d/${m[1]}=w720`;
+    if (/^https?:\/\/(?:www\.)?dropbox\.com\//i.test(u)) return u.replace(/([?&])dl=0/, '$1raw=1');
+    return /^https?:\/\//i.test(u) ? u : '';
+  }
 
   /* ---------- カード化 ---------- */
   const num = v => {
@@ -119,8 +153,10 @@
     return r ? r.key : null;
   }
   const STAT_KEYS = ['H', 'A', 'B', 'C', 'D', 'S'];
+  const srcBase = src => ({ src: src.id, owner: src.owner, mark: src.mark || src.owner, ownerColor: src.color, palette: src.palette || null, schema: src.schema || 'rank' });
 
-  function rowToCard(src, cols, row, ilMap) {
+  /* ===== 種族値＋ランク方式（lencie） ===== */
+  function rankRowToCard(src, cols, row, ilMap) {
     const g = k => (row[cols[k]] || '').trim();
     const stats = {};
     for (const k of STAT_KEYS) stats[k] = num(g(k));
@@ -129,11 +165,8 @@
     const no = g('no');
     const rank = rankNum(g('rank'));
     const il = ilMap.get(no);
-    return {
+    return Object.assign(srcBase(src), {
       id: src.id + ':' + no,
-      src: src.id,
-      owner: src.owner,
-      ownerColor: src.color,
       no,
       name: g('name'),
       yomi: g('yomi'),
@@ -153,12 +186,11 @@
       dream: g('dream'),
       moves: [g('move1'), g('move2'), g('move3')].filter(Boolean),
       img: il ? illustUrl(src, il.n) : null,
-    };
+    });
   }
 
-  function buildSource(src, csv, illust) {
+  function buildRankSource(src, rows, illust) {
     const cols = Object.assign({}, CFG.columns, src.columns || {});
-    const rows = toObjects(parseCSV(csv || ''));
     const ilMap = illustMap(illust);
     const sfx = CFG.shinySuffix || '[CC]';
     const cards = [], shinyRows = new Map();
@@ -169,7 +201,7 @@
       stat.rows++;
       if ((CFG.excludeNo || []).some(re => re.test(no))) { stat.excluded++; continue; }
       if (no.endsWith(sfx)) { shinyRows.set(no.slice(0, -sfx.length), row); continue; }
-      const c = rowToCard(src, cols, row, ilMap);
+      const c = rankRowToCard(src, cols, row, ilMap);
       if (!c.hasStats) { stat.noStats++; continue; }
       if (!c.rarity) { stat.noRank++; continue; }
       cards.push(c);
@@ -179,7 +211,7 @@
     for (const c of cards) {
       const row = shinyRows.get(c.no);
       if (!row) continue;
-      const s = rowToCard(src, cols, row, ilMap);
+      const s = rankRowToCard(src, cols, row, ilMap);
       const sh = Object.assign({}, c);
       for (const k of ['name', 'yomi', 'kanji', 'tribe', 'faction', 'debut']) if (s[k]) sh[k] = s[k];
       for (const k of ['colors', 'types', 'traits', 'moves', 'worlds']) if (s[k].length) sh[k] = s[k];
@@ -201,8 +233,86 @@
     return { cards, stat };
   }
 
+  /* ===== 5ステータス＋IQ方式（リア友） ===== */
+  function buildFiveSource(src, rows) {
+    const F = CFG.five;
+    const cols = Object.assign({}, F.columns, src.columns || {});
+    const pick = (row, key) => {
+      const c = cols[key];
+      if (!c) return '';
+      for (const k of [].concat(c)) { const v = row[k]; if (v != null && String(v).trim() !== '') return String(v).trim(); }
+      return '';
+    };
+    const stat = { rows: 0, noStats: 0, excluded: 0, noRank: 0, shinies: 0 };
+    const cards = [];
+    const seen = new Set();
+    for (const row of rows) {
+      const name = pick(row, 'name');
+      if (!name) continue;
+      stat.rows++;
+      const vals = F.stats.map(n => num(row[n]));
+      const iq = num(pick(row, 'iq'));
+      if (!vals.every(Number.isFinite) || !Number.isFinite(iq)) { stat.noStats++; continue; }
+      const sum5 = vals.reduce((a, b) => a + b, 0);
+      let total = num(pick(row, 'total'));
+      if (!Number.isFinite(total)) total = sum5 * iq / 100;
+      let no = pick(row, 'no') || String(stat.rows);
+      while (seen.has(no)) no += '_';
+      seen.add(no);
+      const parts = name.split(/[\s　]+/);
+      const term = pick(row, 'term');
+      cards.push(Object.assign(srcBase(src), {
+        id: src.id + ':' + no,
+        no,
+        name,
+        yomi: pick(row, 'yomi').replace(/　/g, ' '),
+        five: vals,
+        iq, sum5, total,
+        totalLabel: src.totalLabel || '総合評価',
+        team: pick(row, 'team'),
+        term: /^\d+$/.test(term) ? term + '期' : term,
+        world: pick(row, 'world'),
+        debut: pick(row, 'debut'),
+        birthday: pick(row, 'birthday'),
+        height: num(pick(row, 'height')),
+        quote: pick(row, 'quote'),
+        desc: pick(row, 'desc'),
+        kanji: (parts[1] || parts[0] || '？').charAt(0),
+        colors: [], types: [],
+        img: imgUrl(pick(row, 'img')) || null,
+      }));
+    }
+    // ステータスのバーの上限
+    let max = src.statMax;
+    if (!Number.isFinite(max)) max = Math.max(1000, Math.ceil(Math.max(0, ...cards.flatMap(c => c.five)) / 500) * 500);
+    // レア度：グループ内の総合評価の順位で決める
+    const share = F.rarityShare;
+    const order = CFG.rarities.map(r => r.key); // LR → N
+    const sorted = cards.slice().sort((a, b) => b.total - a.total);
+    const n = sorted.length;
+    sorted.forEach((c, i) => {
+      const p = (i + 0.5) / n;
+      let acc = 0, key = order[order.length - 1];
+      for (const k of order) { acc += share[k] || 0; if (p <= acc) { key = k; break; } }
+      c.rarity = key;
+      c.place = i + 1;
+      c.rank = 0;
+      c.rankLabel = c.mark;
+      c.statMax = max;
+    });
+    stat.cards = cards.length;
+    stat.illust = cards.filter(c => c.img).length;
+    return { cards, stat };
+  }
+
+  function buildSource(src, snap) {
+    let rows = [];
+    try { rows = snap && snap.text ? rowsFrom(snap.format, snap.text) : []; } catch (e) { rows = []; }
+    return (src.schema === 'five') ? buildFiveSource(src, rows) : buildRankSource(src, rows, snap && snap.illust);
+  }
+
   /* ---------- 公開API ---------- */
-  const cacheKey = id => 'ccg_src_' + id;
+  const cacheKey = id => 'ccg_src2_' + id;
 
   async function load(onUpdate) {
     const sources = CFG.sources.filter(s => s.enabled !== false);
@@ -212,9 +322,9 @@
       for (const s of sources) {
         const st = state[s.id];
         if (!st) continue;
-        const b = buildSource(s, st.csv, st.illust);
+        const b = buildSource(s, st);
         cards.push(...b.cards);
-        meta[s.id] = Object.assign({ owner: s.owner, color: s.color, at: st.at, live: st.live, error: st.error }, b.stat);
+        meta[s.id] = Object.assign({ owner: s.owner, mark: s.mark, color: s.color, site: s.site, schema: s.schema || 'rank', at: st.at, live: st.live, error: st.error }, b.stat);
       }
       onUpdate({ cards, meta });
     };
@@ -223,26 +333,26 @@
     await Promise.all(sources.map(async s => {
       let c = null;
       try { c = JSON.parse(LS.get(cacheKey(s.id)) || 'null'); } catch (e) { c = null; }
-      if (c && c.csv) { state[s.id] = { csv: c.csv, illust: c.illust || [], at: c.at, live: false }; return; }
-      const snap = await fetchSnapshot(s);
-      state[s.id] = { csv: snap.csv, illust: snap.illust, at: null, live: false };
+      if (!c || !c.text) c = await fetchSnapshot(s);
+      state[s.id] = c && c.text
+        ? { format: c.format, text: c.text, illust: c.illust || [], at: c.at || null, live: false }
+        : { format: 'csv', text: '', illust: [], at: null, live: false };
     }));
     emit();
 
     // 2) 最新を取得
     await Promise.all(sources.map(async s => {
-      const cols = Object.assign({}, CFG.columns, s.columns || {});
-      const [csv, il] = await Promise.allSettled([fetchSheet(s, cols.name), fetchIllustList(s)]);
+      const [d, il] = await Promise.allSettled([fetchSource(s), fetchIllustList(s)]);
       const st = state[s.id];
-      if (csv.status === 'fulfilled') { st.csv = csv.value; st.live = true; st.at = Date.now(); st.error = null; }
-      else st.error = 'シート取得失敗';
+      if (d.status === 'fulfilled') { st.format = d.value.format; st.text = d.value.text; st.live = true; st.at = Date.now(); st.error = null; }
+      else st.error = 'データ取得失敗';
       if (il.status === 'fulfilled') st.illust = il.value;
-      if (csv.status === 'fulfilled' || il.status === 'fulfilled') {
-        LS.set(cacheKey(s.id), JSON.stringify({ csv: st.csv, illust: st.illust, at: st.at || Date.now() }));
+      if (d.status === 'fulfilled' || il.status === 'fulfilled') {
+        LS.set(cacheKey(s.id), JSON.stringify({ format: st.format, text: st.text, illust: st.illust, at: st.at || Date.now() }));
       }
     }));
     emit();
   }
 
-  window.GachaData = { load, parseCSV, toObjects, buildSource, illustMap };
+  window.GachaData = { load, parseCSV, rowsFrom, buildSource, illustMap, imgUrl };
 })();

@@ -62,7 +62,7 @@
   function drawCard(minLevel = 0) {
     const f = forced.shift();
     if (f && POOL[f.r] && POOL[f.r].length) {
-      const l = f.shiny ? POOL[f.r].filter(c => c.shiny) : POOL[f.r];
+      const l = POOL[f.r].filter(c => (!f.shiny || c.shiny) && (!f.src || c.src === f.src));
       const c = (l.length ? l : POOL[f.r])[Math.floor(rand() * (l.length || POOL[f.r].length))];
       return f.shiny && c.shiny ? c.shiny : c;
     }
@@ -485,7 +485,12 @@
       const p = RATES[r.key] * 100;
       return `<tr><td><i class="rb" data-r="${r.key}">${r.key}</i></td><td>${esc(rankRange(r))}</td><td>${n}体</td><td class="num"><b>${fmtPct(p)}</b></td><td class="num sub">${n ? fmtPct(p / n) : '-'}</td></tr>`;
     }).join('');
-    return `<table class="tbl"><thead><tr><th>レア度</th><th>ランク</th><th>体数</th><th>確率</th><th>1体あたり</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const fives = CFG.sources.filter(s => s.enabled !== false && s.schema === 'five');
+    const sh = CFG.five.rarityShare;
+    let acc = 0;
+    const shareTxt = RAR.map(r => { const from = acc; acc += sh[r.key] || 0; return `${r.key} 上位${Math.round(from * 100)}〜${Math.round(acc * 100)}%`; }).join(' / ');
+    return `<table class="tbl"><thead><tr><th>レア度</th><th>ランク</th><th>体数</th><th>確率</th><th>1体あたり</th></tr></thead><tbody>${rows}</tbody></table>`
+      + (fives.length ? `<p class="note">ランク欄は lencie のキャラ。${fives.map(s => esc(s.mark)).join('・')}のキャラはランクが無いので、グループ内の総合評価の順位でレア度を決めています（${shareTxt}）。</p>` : '');
   }
   function renderMore() {
     $('#rateTable').innerHTML = rateTableHTML();
@@ -499,9 +504,10 @@
     }).join('')}</ul><p class="note">総パック開封枚数：${S.pulls}枚</p>` : '<p class="empty">まだ履歴がありません</p>';
     $('#srcList').innerHTML = Object.entries(META).map(([id, m]) => {
       const at = m.at ? new Date(m.at) : null;
-      return `<div class="src"><b style="color:${m.color || '#fff'}">${esc(m.owner)}</b>
-        <span>ガチャ対象 <b>${m.cards}</b>体（色違い ${m.shinies}体）· イラスト ${m.illust}枚</span>
-        <span class="sub">除外：種族値なし ${m.noStats}体 / EV・覚醒 ${m.excluded}体${m.noRank ? ` / ランク不明 ${m.noRank}体` : ''}</span>
+      const five = m.schema === 'five';
+      return `<div class="src"><b style="color:${m.color || '#fff'}">${esc(m.owner)}</b>${m.site ? `<a class="link sub" href="${esc(m.site)}" target="_blank" rel="noopener">${esc(m.site.replace(/^https?:\/\//, ''))} ↗</a>` : ''}
+        <span>ガチャ対象 <b>${m.cards}</b>体${five ? '' : `（色違い ${m.shinies}体）`} · イラスト ${m.illust}枚</span>
+        <span class="sub">${five ? `能力値（5ステータス＋IQ）方式 · レア度は${esc(CFG.sources.find(s => s.id === id)?.totalLabel || '総合評価')}の順位で決定${m.noStats ? ` · 能力値なし ${m.noStats}体は除外` : ''}` : `除外：種族値なし ${m.noStats}体 / EV・覚醒 ${m.excluded}体${m.noRank ? ` / ランク不明 ${m.noRank}体` : ''}`}</span>
         <span class="sub">${m.live ? '✅ 最新データ' : '💾 保存データ'}${at ? `（${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 取得）` : '（同梱データ）'}${m.error && !m.live ? ' · ' + esc(m.error) : ''}</span></div>`;
     }).join('');
     $('#optSound').checked = S.opt.sound;
@@ -528,13 +534,14 @@
       if (Z.own === 'shiny' && !so) return false;
       if (q) {
         const known = o || so;
-        const hay = known ? [c.name, c.yomi, c.no, c.types.join(' '), c.tribe, c.rankLabel, c.rarity].join(' ').toLowerCase() : [c.no, c.rarity].join(' ').toLowerCase();
+        const hay = (known ? [c.name, c.yomi, c.no, c.types.join(' '), c.tribe, c.rankLabel, c.rarity, c.team, c.term, c.world, c.mark, c.owner] : [c.no, c.rarity, c.mark, c.owner]).filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
+    const sIdx = id => CFG.sources.findIndex(s => s.id === id);
     const by = {
-      no: (x, y) => noKey(x.no) - noKey(y.no) || x.no.localeCompare(y.no),
+      no: (x, y) => sIdx(x.src) - sIdx(y.src) || noKey(x.no) - noKey(y.no) || x.no.localeCompare(y.no),
       rare: (x, y) => level(y.rarity) - level(x.rarity) || y.rank - x.rank || noKey(x.no) - noKey(y.no),
       rank: (x, y) => y.rank - x.rank || noKey(x.no) - noKey(y.no),
       total: (x, y) => y.total - x.total || noKey(x.no) - noKey(y.no),
@@ -551,7 +558,7 @@
     const srcs = CFG.sources.filter(x => x.enabled !== false);
     const ownerRows = srcs.length > 1 ? srcs.map(src => {
       const l = CARDS.filter(c => c.src === src.id), h = l.filter(c => owned(c.id)).length;
-      return `<div class="cr"><i class="rb owner" style="--oc:${src.color || '#fff'}">${esc(src.owner)}</i><div class="bar"><i style="width:${pct(h, l.length)}%"></i></div><span>${h}/${l.length}</span><b>${fmtPct(pct(h, l.length))}</b></div>`;
+      return `<div class="cr"><i class="rb owner" style="--oc:${src.color || '#fff'}">${esc(src.mark || src.owner)}</i><div class="bar"><i style="width:${pct(h, l.length)}%"></i></div><span>${h}/${l.length}</span><b>${fmtPct(pct(h, l.length))}</b></div>`;
     }).join('') : '';
     $('#compRows').innerHTML = RAR.map(r => {
       const { h, n } = s.per[r.key];
@@ -561,7 +568,7 @@
     $('#zr').innerHTML = RAR.map(r => `<button class="chip${Z.r.has(r.key) ? ' on' : ''}" data-r="${r.key}">${r.key}</button>`).join('');
     const zs = $('#zsrc');
     zs.hidden = srcs.length < 2;
-    if (zs.options.length !== srcs.length + 1) zs.innerHTML = `<option value="all">全オーナー</option>` + srcs.map(x => `<option value="${esc(x.id)}">${esc(x.owner)}</option>`).join('');
+    if (zs.options.length !== srcs.length + 1) zs.innerHTML = `<option value="all">全グループ</option>` + srcs.map(x => `<option value="${esc(x.id)}">${esc(x.owner)}</option>`).join('');
     zs.value = Z.src;
 
     const list = zList();
@@ -614,6 +621,29 @@
     if (!locked) dUntilt = attachTilt($('#dCard'), { max: 18 });
     const row = (k, v) => v ? `<tr><th>${k}</th><td>${v}</td></tr>` : '';
     const first = S.first[c.id] ? new Date(S.first[c.id]).toLocaleDateString('ja-JP') : '';
+    const fmtN = v => Number(v).toLocaleString('ja-JP', { maximumFractionDigits: 1 });
+    if (!locked && c.schema === 'five') {
+      const src = CFG.sources.find(x => x.id === c.src) || {};
+      const n = CARDS.filter(x => x.src === c.src).length;
+      $('#dInfo').innerHTML = `
+      <div class="d-title"><i class="rb" data-r="${c.rarity}">${c.rarity}</i><h3>${esc(c.name)}</h3></div>
+      <p class="d-yomi">${esc(c.yomi)}</p>
+      <div class="d-own">所持 <b>${owned(c.id)}</b>枚${first ? ` · 初入手 ${first}` : ''}</div>
+      <table class="d-tbl">
+        ${row('グループ', `<span style="color:${c.ownerColor}">${esc(c.owner)}</span>${src.site ? ` <a class="link" href="${esc(src.site)}" target="_blank" rel="noopener">サイト ↗</a>` : ''}`)}
+        ${row('番号', esc(c.no))}
+        ${row('所属', esc(c.team))}${row('期', esc(c.term))}${row('世界', c.world && c.world !== '—' ? esc(c.world) : '')}
+        ${row('能力値', CFG.five.stats.map((s, i) => `${esc(s)} ${fmtN(c.five[i])}`).join(' / ') + ` / IQ ${fmtN(c.iq)}`)}
+        ${row(esc(c.totalLabel), `<b>${fmtN(c.total)}</b>（グループ内 ${c.place}位 / ${n}人）`)}
+        ${row('誕生日', esc(c.birthday))}${row('身長', Number.isFinite(c.height) ? c.height + 'cm' : '')}${row('登場', esc(c.debut))}
+        ${row('ひとこと', c.quote ? `「${esc(c.quote)}」` : '')}
+        ${row('説明', esc(c.desc))}
+      </table>`;
+      $('#dPrev').disabled = dIdx <= 0;
+      $('#dNext').disabled = dIdx >= dList.length - 1;
+      $('.d-nav').hidden = dList.length < 2;
+      return;
+    }
     $('#dInfo').innerHTML = locked ? '<p class="empty">まだ持っていないカードです</p>' : `
       <div class="d-title"><i class="rb" data-r="${c.rarity}">${c.rarity}</i><h3>${esc(c.name)}</h3></div>
       <p class="d-yomi">${esc(c.yomi)}</p>
@@ -630,7 +660,7 @@
         ${row('特性', c.traits.map(t => `<p>${esc(t)}</p>`).join(''))}
         ${row('夢特性', esc(c.dream))}
         ${row('専用技', c.moves.map(esc).join(' / '))}
-        ${CFG.sources.length > 1 ? row('オーナー', esc(c.owner)) : ''}
+        ${CFG.sources.length > 1 ? row('グループ', esc(c.owner)) : ''}
       </table>`;
     $('#dPrev').disabled = dIdx <= 0;
     $('#dNext').disabled = dIdx >= dList.length - 1;
@@ -749,5 +779,5 @@
   renderAll();
   GachaData.load(setData).catch(e => { console.error(e); renderStatus(); });
 
-  window.__gacha = { get state() { return S; }, pull, POOL: () => POOL, RATES: () => RATES, force: (r, shiny) => forced.push({ r, shiny: !!shiny }) };
+  window.__gacha = { get state() { return S; }, pull, POOL: () => POOL, RATES: () => RATES, force: (r, shiny, src) => forced.push({ r, shiny: !!shiny, src }) };
 })();
