@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>C組ガチャ</title>
+<meta name="description" content="C組のオリキャラが当たるTCGパック風ガチャ。無料で何回でも引けます。">
+<meta name="theme-color" content="#0d0a24">
+<meta property="og:title" content="C組ガチャ">
+<meta property="og:description" content="C組のオリキャラが当たるTCGパック風ガチャ">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffd23a'/%3E%3Cstop offset='1' stop-color='%23ff4f9a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='10' y='4' width='44' height='56' rx='7' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-size='32' font-weight='900' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3EC%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="top">
+  <h1 class="logo"><span class="logo-c">C</span><span class="logo-t">組ガチャ</span></h1>
+  <div class="pt-box" title="被ったカードで貯まるpt"><span class="pt-ico">pt</span><b id="ptVal">0</b></div>
+  <button class="icon-btn" id="soundBtn" aria-label="サウンド切替" title="サウンド">🔊</button>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="gacha" class="on">ガチャ</button>
+  <button role="tab" data-tab="zukan">図鑑</button>
+  <button role="tab" data-tab="more">その他</button>
+</nav>
+
+<main>
+  <!-- ===== ガチャ ===== -->
+  <section id="tab-gacha" class="tab on">
+    <div class="stage">
+      <div class="stage-glow"></div>
+      <button class="stage-pack" id="stagePack" aria-label="1枚引く"></button>
+      <div class="stage-shadow"></div>
+    </div>
+
+    <div class="pull-btns" id="pullBtns"></div>
+    <p class="hint">被ったカードは自動でptに交換 → ptで5連・10連が引けます</p>
+
+    <div class="panel mini-comp" id="miniComp"></div>
+
+    <div class="panel">
+      <div class="panel-h"><h2>最近引いたカード</h2><button class="link" data-goto="zukan">図鑑へ ›</button></div>
+      <div class="recent" id="recent"><p class="empty">まだ何も引いていません。パックを開けよう！</p></div>
+    </div>
+
+    <div class="row-links">
+      <button class="link" id="rateBtn">提供割合</button>
+      <span class="data-status" id="dataStatus">データ読み込み中…</span>
+    </div>
+  </section>
+
+  <!-- ===== 図鑑 ===== -->
+  <section id="tab-zukan" class="tab">
+    <div class="panel comp">
+      <div class="comp-ring" id="compRing"><div><b>0%</b><small>総合達成率</small></div></div>
+      <div class="comp-rows" id="compRows"></div>
+    </div>
+    <div class="z-ctl">
+      <input type="search" id="zq" placeholder="名前・番号・タイプで検索" autocomplete="off">
+      <div class="chips" id="zr"></div>
+      <div class="z-sel">
+        <select id="zown" aria-label="所持">
+          <option value="all">すべて</option><option value="have">所持のみ</option><option value="not">未所持のみ</option><option value="shiny">色違い所持</option>
+        </select>
+        <select id="zsrc" aria-label="オーナー"></select>
+        <select id="zsort" aria-label="並び替え">
+          <option value="no">番号順</option><option value="rare">レア度順</option><option value="rank">ランク順</option><option value="total">種族値順</option><option value="cnt">所持数順</option><option value="new">入手が新しい順</option>
+        </select>
+      </div>
+    </div>
+    <div class="z-count" id="zcount"></div>
+    <div class="z-grid" id="zgrid"></div>
+  </section>
+
+  <!-- ===== その他 ===== -->
+  <section id="tab-more" class="tab">
+    <div class="panel">
+      <h2>提供割合</h2>
+      <div id="rateTable"></div>
+      <p class="note">確率はガチャ対象キャラの数から自動で計算されます（種族値が未記入のキャラ・EV・覚醒は対象外）。<br>色違いがいるキャラが出たとき、<b id="shinyRateTxt"></b>の確率で色違いになります。</p>
+    </div>
+    <div class="panel">
+      <h2>被ったときのpt</h2>
+      <div id="ptTable"></div>
+    </div>
+    <div class="panel">
+      <h2>引いた履歴</h2>
+      <div id="history"><p class="empty">まだ履歴がありません</p></div>
+    </div>
+    <div class="panel">
+      <h2>設定</h2>
+      <label class="sw"><input type="checkbox" id="optSound" checked><span>効果音</span></label>
+      <label class="sw"><input type="checkbox" id="optQuick"><span>演出を短くする（レア以上はそのまま）</span></label>
+    </div>
+    <div class="panel">
+      <h2>データ</h2>
+      <div id="srcList"></div>
+      <button class="btn" id="refreshBtn">最新データを取得</button>
+    </div>
+    <div class="panel">
+      <h2>記録の引き継ぎ</h2>
+      <p class="note">記録はこのブラウザにだけ保存されています。別の端末に移すときは引き継ぎコードを使ってください。</p>
+      <div class="btn-row">
+        <button class="btn" id="exportBtn">コードを書き出す</button>
+        <button class="btn" id="importBtn">コードを読み込む</button>
+        <button class="btn danger" id="resetBtn">記録をリセット</button>
+      </div>
+      <textarea id="saveCode" rows="3" placeholder="ここに引き継ぎコード" hidden></textarea>
+    </div>
+    <p class="foot">C組ガチャ · 非公式ファンメイド · 広告・課金なし</p>
+  </section>
+</main>
+
+<!-- ===== 開封演出 ===== -->
+<div id="opening" class="opening" hidden>
+  <div class="op-bg"></div>
+  <div class="op-rays"></div>
+  <div class="op-flash"></div>
+  <div class="op-stage" id="opStage"></div>
+  <div class="op-cutin" id="opCutin"></div>
+  <div class="op-counter" id="opCounter"></div>
+  <div class="op-guide" id="opGuide"></div>
+  <button class="op-skip" id="opSkip">スキップ ▶▶</button>
+  <div class="op-result" id="opResult" hidden>
+    <h2 class="res-title">開封結果</h2>
+    <div class="res-sum" id="resSum"></div>
+    <div class="res-grid" id="resGrid"></div>
+    <div class="res-btns" id="resBtns"></div>
+  </div>
+</div>
+
+<!-- ===== カード詳細 ===== -->
+<dialog id="detail" class="dlg detail">
+  <button class="dlg-x" data-close aria-label="閉じる">×</button>
+  <div class="d-wrap">
+    <div class="d-card" id="dCard"></div>
+    <div class="d-info" id="dInfo"></div>
+  </div>
+  <div class="d-nav"><button class="btn" id="dPrev">‹ 前</button><button class="btn" id="dNext">次 ›</button></div>
+</dialog>
+
+<dialog id="rates" class="dlg">
+  <button class="dlg-x" data-close aria-label="閉じる">×</button>
+  <h2>提供割合</h2>
+  <div id="rateTable2"></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script src="js/config.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/data.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
