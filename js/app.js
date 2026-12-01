@@ -12,13 +12,19 @@
 
   /* ===================== セーブ ===================== */
   const SAVE_KEY = 'ccgacha_save_v1';
-  const fresh = () => ({ v: 1, pt: 0, owned: {}, first: {}, pulls: 0, history: [], opt: { sound: true, quick: false }, created: Date.now() });
+  const fresh = () => ({ v: 1, pt: 0, ptEarned: 0, unlocked: {}, owned: {}, first: {}, pulls: 0, history: [], opt: { sound: true, quick: false }, created: Date.now() });
   let S = fresh();
+  let needEarnedMigration = false;
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) S = Object.assign(fresh(), JSON.parse(raw));
+    if (raw) {
+      const o = JSON.parse(raw);
+      needEarnedMigration = typeof o.ptEarned !== 'number'; // 累計ptが無い古い記録
+      S = Object.assign(fresh(), o);
+    }
   } catch (e) { /* 壊れていたら新規 */ }
   S.opt = Object.assign({ sound: true, quick: false }, S.opt || {});
+  S.unlocked = S.unlocked || {};
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { toast('保存できませんでした（ブラウザの設定を確認してください）'); } }
 
   /* ===================== データ ===================== */
@@ -41,6 +47,15 @@
     const tw = RAR.reduce((a, r) => a + POOL[r.key].length * r.weight, 0);
     RATES = Object.fromEntries(RAR.map(r => [r.key, tw ? POOL[r.key].length * r.weight / tw : 0]));
     dataReady = cards.length > 0;
+    if (dataReady && needEarnedMigration) {
+      needEarnedMigration = false;
+      // 以前の記録：被った枚数から累計獲得ptを計算
+      let e = 0;
+      for (const [id, n] of Object.entries(S.owned)) { const c = BYID.get(id); if (c && n > 1) e += (n - 1) * dupPt(c); }
+      S.ptEarned = Math.max(e, S.pt);
+      checkUnlocks();
+      save();
+    }
     renderAll();
   }
 
@@ -71,28 +86,64 @@
     if (c.shiny && rand() < CFG.shinyRate) return c.shiny;
     return c;
   }
-  const dupPt = c => RBY[c.rarity].dupPt * (c.isShiny ? (CFG.shinyDupMultiplier || 1) : 1);
+  function dupPt(c) { return RBY[c.rarity].dupPt * (c.isShiny ? (CFG.shinyDupMultiplier || 1) : 1); }
+
+  /* 未所持キャラ確定：持っていないキャラの中からレア度の重みで抽選 */
+  const unownedPool = () => CARDS.filter(c => !S.owned[c.id]);
+  function drawNew() {
+    const list = unownedPool();
+    if (!list.length) return drawCard(0);
+    const by = {};
+    for (const c of list) (by[c.rarity] = by[c.rarity] || []).push(c);
+    const tw = RAR.reduce((a, r) => a + (by[r.key] ? by[r.key].length * r.weight : 0), 0);
+    let x = rand() * tw, l = list;
+    for (const r of RAR) { if (!by[r.key]) continue; x -= by[r.key].length * r.weight; if (x < 0) { l = by[r.key]; break; } }
+    const c = l[Math.floor(rand() * l.length)];
+    if (c.shiny && !S.owned[c.shiny.id] && rand() < CFG.shinyRate) return c.shiny;
+    return c;
+  }
+
+  /* 解禁 */
+  const isUnlocked = p => !p.unlock || !!S.unlocked[p.id] || S.ptEarned >= p.unlock;
+  let justUnlocked = [];
+  function checkUnlocks() {
+    for (const p of CFG.pulls) {
+      if (p.unlock && !S.unlocked[p.id] && S.ptEarned >= p.unlock) { S.unlocked[p.id] = true; justUnlocked.push(p); }
+    }
+  }
+  function pullState(p) {
+    if (!isUnlocked(p)) return { ok: false, why: 'lock', need: p.unlock - S.ptEarned };
+    if (p.cost && S.pt < p.cost) return { ok: false, why: 'pt', need: p.cost - S.pt };
+    if (p.newOnly && dataReady && !unownedPool().length) return { ok: false, why: 'comp' };
+    return { ok: true };
+  }
 
   function pull(def) {
     if (Op.busy && !Op.inResult) return;
     if (!dataReady) { toast('データを読み込み中です…'); return; }
-    if (S.pt < def.cost) { toast(`ptが足りません（あと${def.cost - S.pt}pt）`); return; }
+    const st = pullState(def);
+    if (!st.ok) {
+      toast(st.why === 'lock' ? `累計${def.unlock}ptで解禁されます（あと${st.need}pt）` : st.why === 'pt' ? `ptが足りません（あと${st.need}pt）` : 'もう全員持っています！');
+      return;
+    }
     SFX.unlock();
-    S.pt -= def.cost;
+    S.pt -= def.cost || 0;
     const g = def.guarantee ? level(def.guarantee) : -1;
     let got = false;
     const res = [];
     for (let i = 0; i < def.n; i++) {
       const min = (g >= 0 && i === def.n - 1 && !got) ? g : 0;
-      const c = drawCard(min);
+      const c = def.newOnly ? drawNew() : drawCard(min);
       if (level(c.rarity) >= g) got = true;
       const isNew = !S.owned[c.id];
       S.owned[c.id] = (S.owned[c.id] || 0) + 1;
       if (isNew) S.first[c.id] = Date.now();
       const pt = isNew ? 0 : dupPt(c);
       S.pt += pt;
+      S.ptEarned += pt;
       res.push({ c, isNew, pt });
     }
+    checkUnlocks();
     S.pulls += def.n;
     S.history.unshift({ t: Date.now(), n: def.n, ids: res.map(r => r.c.id) });
     S.history.length = Math.min(S.history.length, 80);
@@ -118,8 +169,8 @@
   }
 
   /* ===================== パック ===================== */
-  function packHTML(tier, n) {
-    return `<div class="pack" data-tier="${tier}">
+  function packHTML(tier, n, newOnly) {
+    return `<div class="pack${newOnly ? ' newonly' : ''}" data-tier="${tier}">${newOnly ? '<div class="pk-ribbon">未所持確定</div>' : ''}
   <div class="pk-top"><div class="pk-crimp"></div><div class="pk-notch">▶ OPEN</div></div>
   <div class="pk-cut"></div>
   <div class="pk-body">
@@ -224,13 +275,13 @@
     }
 
     const TIER_COLOR = ['#7fb8ff', '#ffd23a', '#ff7ad1'];
-    async function packPhase(res, top) {
+    async function packPhase(res, top, def) {
       let end = top >= 4 ? 2 : top >= 3 ? 1 : (top >= 2 && rand() < 0.45 ? 1 : 0);
       let start = end;
       if (end === 2) start = rand() < 0.4 ? 2 : (rand() < 0.5 ? 1 : 0);
       else if (end === 1 && top >= 3) start = rand() < 0.5 ? 1 : 0;
 
-      stage.innerHTML = `<div class="op-pack-wrap">${packHTML(start, res.length)}</div>`;
+      stage.innerHTML = `<div class="op-pack-wrap">${packHTML(start, res.length, def && def.newOnly)}</div>`;
       const wrap = stage.firstElementChild, pack = wrap.firstElementChild;
       await sleep(30);
       wrap.classList.add('in');
@@ -379,7 +430,7 @@
       document.body.classList.add('op-open');
       const top = Math.max(...res.map(r => level(r.c.rarity)));
       const pre = preload(res);
-      await packPhase(res, top);
+      await packPhase(res, top, def);
       await Promise.race([pre, sleep(2500)]);
       if (!skip) {
         const order = res.map((r, i) => ({ r, i })).sort((a, b) => (level(a.r.c.rarity) + (a.r.c.isShiny ? 0.5 : 0)) - (level(b.r.c.rarity) + (b.r.c.isShiny ? 0.5 : 0)) || a.i - b.i).map(x => x.r);
@@ -402,9 +453,17 @@
       $('#resGrid').className = 'res-grid n' + res.length;
       $('#resGrid').innerHTML = res.map((r, i) => `<div class="res-item" style="--d:${i * 60}ms">${miniHTML(r.c, { isNew: r.isNew, pt: r.pt })}</div>`).join('');
       $('#resBtns').innerHTML = CFG.pulls.map(p => {
-        const ok = S.pt >= p.cost;
-        return `<button class="pull small p${p.n}" data-n="${p.n}" ${ok ? '' : 'disabled'}><span class="pl">${p.n === 1 ? 'もう1枚' : esc(p.label)}</span><span class="pc">${p.cost ? p.cost + 'pt' : '無料'}</span></button>`;
+        const st = pullState(p);
+        const label = p.id === 'single' ? 'もう1枚' : p.newOnly ? '未所持確定' : p.label;
+        const sub = st.why === 'lock' ? `🔒 あと${st.need}pt` : st.why === 'comp' ? 'コンプ！' : p.cost ? p.cost + 'pt' : '無料';
+        return `<button class="pull small p-${p.id}${p.newOnly ? ' p-new' : ''}" data-k="${p.id}" ${st.ok ? '' : 'disabled'}><span class="pl">${esc(label)}</span><span class="pc">${sub}</span></button>`;
       }).join('') + `<button class="btn close-btn" id="resClose">閉じる</button>`;
+      $$('.unlock-banner').forEach(x => x.remove());
+      if (justUnlocked.length) {
+        const u = justUnlocked.splice(0);
+        $('#resSum').insertAdjacentHTML('afterend', `<div class="unlock-banner">${u.map(p => `🔓 <b>${esc(p.label)}</b> が解禁されました！ これからずっと無料で引けます`).join('<br>')}</div>`);
+        setTimeout(() => { FX.confetti(RARITY_COLORS.SSR, 120); SFX.upgrade(); }, 500);
+      }
       $('#opResult').hidden = false;
       showPt(S.pt, true);
       if (level(best.c.rarity) >= 3) setTimeout(() => FX.confetti(RARITY_COLORS[best.c.rarity], 60), 300);
@@ -415,7 +474,7 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.id === 'resClose') { close(); return; }
-      const def = CFG.pulls.find(p => p.n === +b.dataset.n);
+      const def = CFG.pulls.find(p => p.id === b.dataset.k);
       if (def) pull(def);
     });
     $('#resGrid').addEventListener('click', e => {
@@ -444,11 +503,18 @@
 
   function renderPullBtns() {
     $('#pullBtns').innerHTML = CFG.pulls.map(p => {
-      const ok = S.pt >= p.cost;
-      const g = p.guarantee ? `<small>${p.guarantee}以上1枚確定</small>` : '<small>何回でも引ける</small>';
-      return `<button class="pull p${p.n}${ok ? '' : ' locked'}" data-n="${p.n}">
+      const st = pullState(p);
+      const g = p.newOnly ? `<small>まだ持っていないキャラが必ず出る${dataReady ? `（残り${unownedPool().length}体）` : ''}</small>`
+        : p.guarantee ? `<small>${p.guarantee}以上1枚確定</small>` : '<small>何回でも引ける</small>';
+      let pc;
+      if (st.why === 'lock') pc = `🔒 あと${st.need}pt`;
+      else if (st.why === 'comp') pc = 'コンプリート！';
+      else if (p.cost) pc = `${p.cost}pt` + (st.why === 'pt' ? `（あと${st.need}）` : '');
+      else pc = p.unlock ? '解禁済み・無料' : '無料';
+      const prog = st.why === 'lock' ? `<span class="unlock-bar"><i style="width:${Math.min(100, S.ptEarned / p.unlock * 100)}%"></i></span><small>累計${p.unlock}ptで解禁</small>` : g;
+      return `<button class="pull p-${p.id}${p.newOnly ? ' p-new' : ''}${st.ok ? '' : ' locked'}" data-k="${p.id}">
         <span class="pl">${esc(p.label)}</span>
-        <span class="pc">${p.cost ? (ok ? p.cost + 'pt' : `🔒 あと${p.cost - S.pt}pt`) : '無料'}</span>${g}</button>`;
+        <span class="pc">${pc}</span>${prog}</button>`;
     }).join('');
   }
 
@@ -496,7 +562,9 @@
     $('#rateTable').innerHTML = rateTableHTML();
     $('#shinyRateTxt').textContent = fmtPct(CFG.shinyRate * 100) + `（色違い ${SHINIES.length}体）`;
     $('#ptTable').innerHTML = `<table class="tbl"><thead><tr><th>レア度</th><th>被りpt</th><th>色違い被り</th></tr></thead><tbody>${RAR.map(r => `<tr><td><i class="rb" data-r="${r.key}">${r.key}</i></td><td class="num">${r.dupPt}pt</td><td class="num sub">${r.dupPt * (CFG.shinyDupMultiplier || 1)}pt</td></tr>`).join('')}</tbody></table>
-      <p class="note">${CFG.pulls.filter(p => p.cost).map(p => `${esc(p.label)}：${p.cost}pt${p.guarantee ? `（${p.guarantee}以上1枚確定）` : ''}`).join(' ／ ')}</p>`;
+      <p class="note">${CFG.pulls.filter(p => p.unlock).map(p => `${esc(p.label)}：累計${p.unlock}ptで解禁${p.guarantee ? `（${p.guarantee}以上1枚確定）` : ''}`).join(' ／ ')}<br>
+      解禁はptを減らしません（今の累計獲得pt：${S.ptEarned}pt）。一度解禁したらずっと無料です。<br>
+      ${CFG.pulls.filter(p => p.cost).map(p => `${esc(p.label)}：1回${p.cost}ptを消費${p.newOnly ? '（持っていないキャラが必ず出る）' : ''}`).join(' ／ ')}</p>`;
     $('#history').innerHTML = S.history.length ? `<ul class="hist">${S.history.slice(0, 40).map(h => {
       const d = new Date(h.t);
       const cs = h.ids.map(id => BYID.get(id)).filter(Boolean).sort((a, b) => level(b.rarity) - level(a.rarity));
@@ -700,7 +768,7 @@
   $('#pullBtns').addEventListener('click', e => {
     const b = e.target.closest('.pull');
     if (!b) return;
-    const def = CFG.pulls.find(p => p.n === +b.dataset.n);
+    const def = CFG.pulls.find(p => p.id === b.dataset.k);
     if (def) pull(def);
   });
   $('#stagePack').addEventListener('click', () => pull(CFG.pulls[0]));
@@ -758,6 +826,9 @@
       if (!obj || typeof obj.owned !== 'object') throw 0;
       if (!confirm('今の記録を上書きして読み込みますか？')) return;
       S = Object.assign(fresh(), obj);
+      S.unlocked = S.unlocked || {};
+      needEarnedMigration = typeof obj.ptEarned !== 'number';
+      if (dataReady) setData({ cards: CARDS, meta: META });
       save(); renderAll(); renderMore(); toast('読み込みました');
       ta.hidden = true;
     } catch (e) { toast('コードが正しくありません'); }

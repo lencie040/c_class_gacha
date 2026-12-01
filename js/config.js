@@ -147,10 +147,17 @@ window.GACHA_CONFIG = {
   /* 色違いが被ったときは dupPt × この倍率 */
   shinyDupMultiplier: 5,
 
-  /* ガチャの種類。guarantee は「このレア度以上1枚確定」 */
+  /* ---------------------------------------------------------
+   * ガチャの種類
+   *  unlock:    累計獲得ptがこの値に届くと解禁（ptは減らない・一度解禁したらずっと無料）
+   *  cost:      引くたびに消費するpt
+   *  guarantee: このレア度以上1枚確定
+   *  newOnly:   まだ持っていないキャラが必ず出る
+   * --------------------------------------------------------- */
   pulls: [
-    { n: 1,  cost: 0,  label: '1枚引く' },
-    { n: 5,  cost: 20, label: '5連', guarantee: 'R' },
-    { n: 10, cost: 35, label: '10連', guarantee: 'SR' },
+    { id: 'single', n: 1,  label: '1枚引く' },
+    { id: 'five',   n: 5,  label: '5連',  unlock: 50,  guarantee: 'R' },
+    { id: 'ten',    n: 10, label: '10連', unlock: 150, guarantee: 'SR' },
+    { id: 'newcard', n: 1, label: '未所持キャラ確定', cost: 30, newOnly: true },
   ],
 };
