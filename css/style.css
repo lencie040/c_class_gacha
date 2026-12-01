@@ -428,9 +428,9 @@ textarea { width: 100%; margin-top: 10px; font-size: 12px; word-break: break-all
 .res-item { min-width: 0; }
 .res-grid.n1 { grid-template-columns: min(56vw, 220px); justify-content: center; }
 .res-grid.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.res-grid.n11 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-.res-grid.n11 .res-item:nth-child(n+7) { transform: translateX(50%); }
-@media (max-width: 560px) { .res-grid.n11 { gap: 5px; } .res-grid.n10 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .res-grid.n5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.res-grid.n11 { --g: 10px; gap: var(--g); grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.res-grid.n11 .res-item:nth-child(n+7) { position: relative; left: calc(50% + var(--g) / 2); }
+@media (max-width: 560px) { .res-grid.n11 { --g: 5px; } .res-grid.n10 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .res-grid.n5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .res-item { animation: resIn .45s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: var(--d); }
 @keyframes resIn { from { opacity: 0; transform: translateY(20px) scale(.7) rotateY(90deg); } }
 .res-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; width: 100%; max-width: 560px; }
