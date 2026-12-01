@@ -30,14 +30,14 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 
 | グループ | ステータス表記 | データの取得元 |
 |---|---|---|
-| lencie | 種族値（H・A・B・C・D・S）＋ランク | [スプレッドシート](https://docs.google.com/spreadsheets/d/1v2nMhZftw4EIEVcpOMluSK8nlz62roy7OMkh23AyvE4/edit?gid=0)＋[oc_zukan/illust](https://github.com/lencie040/oc_zukan/tree/main/illust) |
+| 全界軌跡（lencie） | 種族値（H・A・B・C・D・S）＋ランク | [スプレッドシート](https://docs.google.com/spreadsheets/d/1v2nMhZftw4EIEVcpOMluSK8nlz62roy7OMkh23AyvE4/edit?gid=0)＋[oc_zukan/illust](https://github.com/lencie040/oc_zukan/tree/main/illust) |
 | 風神姫プロダクション | 体力・パワー・ガード・コミュ力・学力＋IQ／総合評価 | [サイト](https://yumenyan.github.io/fuujinki/)が読んでいるデータ（GAS → スプレッドシート） |
 | 松電キャラクターズ | 体力・パワー・ガード・コミュ力・学力＋IQ／合計能力値 | [サイト](https://maho0207.github.io/matsuden_characters/)が読んでいるデータ（GAS） |
 | 白鉄ガールズ | 体力・パワー・ガード・コミュ力・学力＋IQ／評価値 | [サイト](https://shirotetsu-shiojima.github.io/shirotetsu-girls/)のCSV |
 
 カードの表記はグループごとに変わります。リア友のキャラは各サイトと同じ「5ステータス＋IQ」で表示し、イラストも各サイトと同じ画像を使います。
 
-### lencie のキャラ
+### 全界軌跡（lencie）のキャラ
 - **種族値（H〜S）が書かれていないキャラは出ません**（合計種族値が 0 のものも除外）
 - **EV**（全界番号が `EV-` で始まる）と **覚醒**（`[覚醒]`）は出ません
 - **`[CC]` は色違い** として扱います。元のキャラが出たとき、超低確率（初期値 1%）で色違いになります
@@ -46,6 +46,7 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 ### リア友のキャラ
 - ランクが無いので、**グループ内の総合評価（合計能力値・評価値）の順位**でレア度を決めます
   （上位2%がLR、次の4%がUR、8%がSSR、20%がSR、30%がR、残りがN。`js/config.js` の `five.rarityShare` で変更可）
+- 松電は各期のリーダーがSR以上確定。個別に変えたいキャラは `sources[].rarityOverride`（名前 → レア度）で指定できます
 - 能力値（5ステータス・IQ）が書かれていないキャラは出ません
 
 ### データの更新

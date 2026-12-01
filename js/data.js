@@ -54,11 +54,12 @@
     }
     if (format === 'gas-characters') {
       const names = CFG.five.stats;
+      const leaders = new Set((j.generations || []).filter(g => g.leader).map(g => g.ki + '|' + g.leader));
       return (j.characters || []).map(c => {
         const o = {
           '番号': c.no, '期': c.ki != null && c.ki !== '' ? c.ki + '期' : '', '所属': c.team, '名前': c.name, '読み': c.yomi,
           '登場': c.added, '誕生日': c.month ? `${c.month}月${c.day}日` : '', '身長': c.height,
-          'IQ': c.iq, '合計能力値': c.total, '画像URL': c.image, 'ひとこと': c.hitokoto, '説明': c.description,
+          'リーダー': leaders.has(c.ki + '|' + c.name) ? '1' : '', 'IQ': c.iq, '合計能力値': c.total, '画像URL': c.image, 'ひとこと': c.hitokoto, '説明': c.description,
         };
         names.forEach((n, i) => { o[n] = Array.isArray(c.stats) ? c.stats[i] : ''; });
         for (const k in o) o[k] = String(o[k] ?? '').trim();
@@ -277,6 +278,7 @@
         height: num(pick(row, 'height')),
         quote: pick(row, 'quote'),
         desc: pick(row, 'desc'),
+        leader: row['リーダー'] === '1',
         kanji: (parts[1] || parts[0] || '？').charAt(0),
         colors: [], types: [],
         img: imgUrl(pick(row, 'img')) || null,
@@ -294,6 +296,9 @@
       const p = (i + 0.5) / n;
       let acc = 0, key = order[order.length - 1];
       for (const k of order) { acc += share[k] || 0; if (p <= acc) { key = k; break; } }
+      if (c.leader && src.leaderRarity && order.indexOf(src.leaderRarity) < order.indexOf(key)) key = src.leaderRarity;
+      const ov = src.rarityOverride && src.rarityOverride[c.name];
+      if (ov && order.includes(ov)) key = ov;
       c.rarity = key;
       c.place = i + 1;
       c.rank = 0;

@@ -18,7 +18,7 @@ window.GACHA_CONFIG = {
     {
       id: 'lencie',
       owner: 'lencie',
-      mark: 'C組',
+      mark: '全界軌跡',
       color: '#ffb84d',
       enabled: true,
       schema: 'rank',
@@ -64,6 +64,8 @@ window.GACHA_CONFIG = {
       ],
       totalLabel: '合計能力値',
       statMax: 'auto',
+      leaderRarity: 'SR',   // 各期のリーダーはこのレア度以上
+      rarityOverride: { '松本 友花': 'LR', '松本 舞咲': 'LR', '岩原 綾花': 'SR', '松本 春実': 'SSR' }, // 名前で個別指定
     },
     {
       id: 'shirotetsu',
