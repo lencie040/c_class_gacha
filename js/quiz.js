@@ -86,9 +86,20 @@
   }
 
   /* ---------- 入力 ---------- */
+  // 日本語入力（変換中）でも確実に空にする：一度フォーカスを外して変換を確定させてから消す
+  function clearInput(inp) {
+    inp.value = '';
+    if (composing) {
+      composing = false;
+      inp.blur();
+      setTimeout(() => { inp.value = ''; inp.focus(); }, 0);
+    }
+    // 変換確定で同じ名前が入り直したときも消す（次の名前を打ち始めていたら残す）
+    setTimeout(() => { if (index.has(norm(inp.value))) inp.value = ''; }, 30);
+  }
   let composing = false;
   function check() {
-    if (composing || state === 'done') return;
+    if (state === 'done') return;
     const inp = $('#qzIn');
     const k = norm(inp.value);
     if (!k) return;
@@ -96,7 +107,7 @@
     if (!hit.length) return;
     start();
     for (const c of hit) found.add(c.id);
-    inp.value = '';
+    clearInput(inp);
     if (window.SFX) SFX.pop();
     const c = hit[0];
     $('#qzLast').innerHTML = `<div class="qz-hit" style="--gc:${esc(c.ownerColor || '#ffd23a')}">
