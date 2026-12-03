@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261201d">
+<link rel="stylesheet" href="css/style.css?v=20261203b">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -26,6 +26,7 @@
 <nav class="tabs" role="tablist">
   <button role="tab" data-tab="gacha" class="on">ガチャ</button>
   <button role="tab" data-tab="zukan">図鑑</button>
+  <button role="tab" data-tab="quiz">名前当て</button>
   <button role="tab" data-tab="more">その他</button>
 </nav>
 
@@ -75,6 +76,32 @@
     </div>
     <div class="z-count" id="zcount"></div>
     <div class="z-grid" id="zgrid"></div>
+  </section>
+
+  <!-- ===== 名前当て ===== -->
+  <section id="tab-quiz" class="tab">
+    <div class="panel qz-info">
+      <div class="qz-head">
+        <h2>キャラ言えるかな？</h2>
+        <select id="qzSrc" aria-label="範囲"></select>
+      </div>
+      <p class="note">番号だけを手がかりに、キャラの名前をどんどん入力しよう。合っていれば自動で埋まります（ひらがな・カタカナ・読みでもOK）。最初の正解でタイマースタート。</p>
+      <div class="btn-row">
+        <button class="btn" id="qzGive" disabled>ギブアップ</button>
+        <button class="btn" id="qzReset">リセット</button>
+        <span class="qz-best" id="qzBest"></span>
+      </div>
+    </div>
+    <div class="qz-top">
+      <div class="qz-stat">
+        <span class="qz-score" id="qzScore"></span>
+        <div class="qz-last" id="qzLast"></div>
+        <span class="qz-time" id="qzTime">0:00</span>
+      </div>
+      <div class="qz-prog"><i id="qzBar"></i></div>
+      <input type="text" id="qzIn" placeholder="キャラの名前を入力" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    </div>
+    <div id="qzGrid"></div>
   </section>
 
   <!-- ===== その他 ===== -->
@@ -153,10 +180,11 @@
 <div class="toast" id="toast"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
-<script src="js/config.js?v=20261201d"></script>
-<script src="js/sfx.js?v=20261201d"></script>
-<script src="js/data.js?v=20261201d"></script>
-<script src="js/cards.js?v=20261201d"></script>
-<script src="js/app.js?v=20261201d"></script>
+<script src="js/config.js?v=20261203b"></script>
+<script src="js/sfx.js?v=20261203b"></script>
+<script src="js/data.js?v=20261203b"></script>
+<script src="js/cards.js?v=20261203b"></script>
+<script src="js/app.js?v=20261203b"></script>
+<script src="js/quiz.js?v=20261203b"></script>
 </body>
 </html>

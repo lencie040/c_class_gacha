@@ -57,6 +57,7 @@
       save();
     }
     renderAll();
+    window.dispatchEvent(new CustomEvent('gacha:data', { detail: { cards } }));
   }
 
   /* ===================== 抽選 ===================== */
@@ -758,6 +759,7 @@
     $$('.tab').forEach(s => s.classList.toggle('on', s.id === 'tab-' + name));
     if (name === 'zukan') renderZukan();
     if (name === 'more') renderMore();
+    window.dispatchEvent(new CustomEvent('gacha:tab', { detail: name }));
     scrollTo({ top: 0 });
   }
   $$('.tabs button').forEach(b => b.addEventListener('click', () => { setTab(b.dataset.tab); SFX.tap(); }));
@@ -855,5 +857,5 @@
   renderAll();
   GachaData.load(setData).catch(e => { console.error(e); renderStatus(); });
 
-  window.__gacha = { get state() { return S; }, pull, POOL: () => POOL, RATES: () => RATES, force: (r, shiny, src) => forced.push({ r, shiny: !!shiny, src }) };
+  window.__gacha = { get state() { return S; }, cards: () => CARDS, pull, POOL: () => POOL, RATES: () => RATES, force: (r, shiny, src) => forced.push({ r, shiny: !!shiny, src }) };
 })();
