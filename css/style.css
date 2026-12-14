@@ -469,6 +469,10 @@ textarea { width: 100%; margin-top: 10px; font-size: 12px; word-break: break-all
 .z-sel select { flex: 1; min-width: 110px; }
 .z-sel select[hidden] { display: none; }
 .z-count { font-size: 12px; color: var(--ink3); margin: 10px 0 6px; }
+.z-more { height: 1px; }
+/* 図鑑は枚数が多いので、常に動くアニメーションを止めて軽くする（触ったときのホロは残す） */
+.z-grid .card.mini { content-visibility: auto; contain-intrinsic-size: auto 180px; }
+.z-grid .card.mini .c-frame, .z-grid .card.mini .holo, .z-grid .card.mini .c-rb { animation: none !important; }
 .z-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 @media (min-width: 700px) { .z-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); } }
 

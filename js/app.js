@@ -647,11 +647,40 @@
 
     const list = zList();
     $('#zcount').textContent = `${list.length}体表示`;
-    $('#zgrid').innerHTML = list.length ? list.map(c => {
-      const o = owned(c.id), so = c.shiny && owned(c.shiny.id);
-      return miniHTML(!o && so ? c.shiny : c, { locked: !o && !so, count: o, shinyOwned: so });
-    }).join('') : '<p class="empty">該当するカードがありません</p>';
+    zPage.list = list;
+    zPage.shown = 0;
+    const grid = $('#zgrid');
+    if (!list.length) { grid.innerHTML = '<p class="empty">該当するカードがありません</p>'; zMore(); return; }
+    grid.innerHTML = '';
+    zMore();
   }
+  /* 図鑑は一度に全部描かず、スクロールに合わせて少しずつ足す（1000枚超えると重いので） */
+  const Z_STEP = 48;
+  const zPage = { list: [], shown: 0 };
+  const zSentinel = document.createElement('div');
+  zSentinel.className = 'z-more';
+  function zMore() {
+    const grid = $('#zgrid');
+    const { list } = zPage;
+    const next = list.slice(zPage.shown, zPage.shown + Z_STEP);
+    if (next.length) {
+      grid.insertAdjacentHTML('beforeend', next.map(c => {
+        const o = owned(c.id), so = c.shiny && owned(c.shiny.id);
+        return miniHTML(!o && so ? c.shiny : c, { locked: !o && !so, count: o, shinyOwned: so });
+      }).join(''));
+      zPage.shown += next.length;
+    }
+    // 続きがあれば番兵をグリッドの後ろに置いて監視
+    if (zPage.shown < list.length) grid.after(zSentinel); else zSentinel.remove();
+  }
+  const zObs = new IntersectionObserver(es => {
+    if (es.some(e => e.isIntersecting) && curTab === 'zukan') {
+      zMore();
+      // 画面が大きくて番兵がまだ見えているときは続けて足す
+      requestAnimationFrame(() => { if (zSentinel.isConnected && zSentinel.getBoundingClientRect().top < innerHeight + 600) zMore(); });
+    }
+  }, { rootMargin: '600px 0px' });
+  zObs.observe(zSentinel);
 
   let curTab = 'gacha';
   function renderAll() {
@@ -788,9 +817,10 @@
   });
   $('#zgrid').addEventListener('click', e => {
     const m = e.target.closest('.card');
-    if (m) openDetail(m.dataset.id, [...$('#zgrid').querySelectorAll('.card:not(.locked)')].map(x => x.dataset.id));
+    if (m) openDetail(m.dataset.id, zPage.list.filter(c => owned(c.id) || (c.shiny && owned(c.shiny.id))).map(c => owned(c.id) ? c.id : c.shiny.id));
   });
-  $('#zq').addEventListener('input', e => { Z.q = e.target.value; renderZukan(); });
+  let zqT = 0;
+  $('#zq').addEventListener('input', e => { Z.q = e.target.value; clearTimeout(zqT); zqT = setTimeout(renderZukan, 180); });
   $('#zr').addEventListener('click', e => {
     const b = e.target.closest('.chip'); if (!b) return;
     Z.r.has(b.dataset.r) ? Z.r.delete(b.dataset.r) : Z.r.add(b.dataset.r);
