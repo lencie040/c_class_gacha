@@ -581,8 +581,8 @@
       const five = m.schema === 'five';
       return `<div class="src"><b style="color:${m.color || '#fff'}">${esc(m.owner)}</b>${m.site ? `<a class="link sub" href="${esc(m.site)}" target="_blank" rel="noopener">${esc(m.site.replace(/^https?:\/\//, ''))} ↗</a>` : ''}
         <span>ガチャ対象 <b>${m.cards}</b>体${five ? '' : `（色違い ${m.shinies}体）`} · イラスト ${m.illust}枚</span>
-        <span class="sub">${five ? `能力値（5ステータス＋IQ）方式 · レア度は${esc(CFG.sources.find(s => s.id === id)?.totalLabel || '総合評価')}の順位で決定${m.noStats ? ` · 能力値なし ${m.noStats}体は除外` : ''}` : `除外：種族値なし ${m.noStats}体 / EV・覚醒 ${m.excluded}体${m.noRank ? ` / ランク不明 ${m.noRank}体` : ''}`}</span>
-        <span class="sub">${m.live ? '✅ 最新データ' : '💾 保存データ'}${at ? `（${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 取得）` : '（同梱データ）'}${m.error && !m.live ? ' · ' + esc(m.error) : ''}</span></div>`;
+        <span class="sub">${five ? `能力値（5ステータス${CFG.sources.find(s => s.id === id)?.iq === false ? '' : '＋IQ'}）方式 · レア度は${esc(CFG.sources.find(s => s.id === id)?.totalLabel || '総合評価')}の順位で決定${m.noStats ? ` · 能力値なし ${m.noStats}体は除外` : ''}` : `除外：種族値なし ${m.noStats}体 / EV・覚醒 ${m.excluded}体${m.noRank ? ` / ランク不明 ${m.noRank}体` : ''}`}</span>
+        <span class="sub">${m.live ? '✅ 最新データ' : CFG.sources.find(s => s.id === id)?.fetch?.every(f => f.browser === false) ? '💾 自動更新データ（3時間ごと）' : '💾 保存データ'}${at ? `（${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 取得）` : '（同梱データ）'}${m.error && !m.live ? ' · ' + esc(m.error) : ''}</span></div>`;
     }).join('');
     $('#optSound').checked = S.opt.sound;
     $('#optQuick').checked = S.opt.quick;
@@ -736,7 +736,7 @@
         ${row('グループ', `<span style="color:${c.ownerColor}">${esc(c.owner)}</span>${src.site ? ` <a class="link" href="${esc(src.site)}" target="_blank" rel="noopener">サイト ↗</a>` : ''}`)}
         ${row('番号', esc(c.no))}
         ${row('所属', esc(c.team))}${row('期', esc(c.term))}${row('世界', c.world && c.world !== '—' ? esc(c.world) : '')}
-        ${row('能力値', CFG.five.stats.map((s, i) => `${esc(s)} ${fmtN(c.five[i])}`).join(' / ') + ` / IQ ${fmtN(c.iq)}`)}
+        ${row('能力値', (c.statNames || CFG.five.stats).map((s, i) => `${esc(s)} ${fmtN(c.five[i])}`).join(' / ') + (Number.isFinite(c.iq) ? ` / IQ ${fmtN(c.iq)}` : ''))}
         ${row(esc(c.totalLabel), `<b>${fmtN(c.total)}</b>（グループ内 ${c.place}位 / ${n}人）`)}
         ${row('誕生日', esc(c.birthday))}${row('身長', Number.isFinite(c.height) ? c.height + 'cm' : '')}${row('登場', esc(c.debut))}
         ${row('ひとこと', c.quote ? `「${esc(c.quote)}」` : '')}

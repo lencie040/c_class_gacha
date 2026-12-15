@@ -87,6 +87,24 @@ window.GACHA_CONFIG = {
       totalLabel: '評価値',
       statMax: 10000,
     },
+    {
+      id: 'polaris',
+      owner: 'Project:Polaris',
+      mark: 'Polaris',
+      color: '#8f86ff',
+      palette: ['#5d52ff', '#c9c4ff', '#2a2390'],
+      enabled: true,
+      schema: 'five',
+      site: 'https://polaris.goyoota.workers.dev/#lineup',
+      // サイトが読んでいる cast.js。ブラウザからは直接読めない（CORS）ので、GitHub Actions が data/polaris.json に保存したものを使う
+      fetch: [
+        { format: 'polaris-cast', url: 'https://polaris.goyoota.workers.dev/cast.js', check: 'PolarisRoster', browser: false },
+      ],
+      stats: ['体力', 'パワー', 'カリスマ', '行動力', '頭脳'],
+      iq: false,
+      totalLabel: '5ステ合計',
+      statMax: 100,
+    },
   ],
 
   /* 5ステータス方式の共通設定 */

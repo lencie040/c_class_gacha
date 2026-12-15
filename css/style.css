@@ -588,3 +588,5 @@ textarea { width: 100%; margin-top: 10px; font-size: 12px; word-break: break-all
   .qz-top { top: 104px; }
   .qz-slots { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
 }
+
+.c-stats.five.noiq .st:last-child { grid-column: 1 / -1; }

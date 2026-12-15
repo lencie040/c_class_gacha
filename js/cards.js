@@ -50,11 +50,12 @@
   /* 5ステータス＋IQ方式（リア友）のカード */
   function fiveCardHTML(c, opts) {
     const r = c.rarity;
-    const names = CFG.five.stats;
+    const names = c.statNames || CFG.five.stats;
+    const hasIq = Number.isFinite(c.iq);
     const stats = names.map((n, i) => {
       const v = c.five[i];
       return `<div class="st"><b>${esc(n)}</b><i style="--v:${Math.min(1, v / c.statMax).toFixed(3)}"></i><span>${fmtNum(v, 0)}</span></div>`;
-    }).join('') + `<div class="st iq"><b>IQ</b><i style="--v:${Math.min(1, Math.max(0, (c.iq - 60) / 140)).toFixed(3)}"></i><span>${fmtNum(c.iq, 0)}</span></div>`;
+    }).join('') + (hasIq ? `<div class="st iq"><b>IQ</b><i style="--v:${Math.min(1, Math.max(0, (c.iq - 60) / 140)).toFixed(3)}"></i><span>${fmtNum(c.iq, 0)}</span></div>` : '');
     const tags = [c.team, c.term, c.world].filter(t => t && t !== '—').map(t => `<span class="ty tag">${esc(t)}</span>`).join('');
     return `<div class="card five${opts.cls ? ' ' + opts.cls : ''}" data-r="${r}" data-id="${esc(c.id)}" data-src="${esc(c.src)}" style="${styleVars(c)};--oc:${c.ownerColor || '#fff'}">
   <div class="c-frame">
@@ -66,7 +67,7 @@
       </div>
       <div class="c-art"><div class="c-art-bg"></div>${art(c)}<span class="c-no grp-mark">${esc(c.mark)}</span></div>
       <div class="c-types">${tags}</div>
-      <div class="c-stats five">${stats}</div>
+      <div class="c-stats five${hasIq ? '' : ' noiq'}">${stats}</div>
       <div class="c-foot"><span class="c-total">${esc(c.totalLabel)} <b>${fmtNum(c.total)}</b></span><span class="c-own">${esc(c.mark)}</span></div>
     </div>
     <div class="holo"></div><div class="glare"></div>

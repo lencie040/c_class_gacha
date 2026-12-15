@@ -47,6 +47,20 @@
       const rows = parseCSV(text);
       return tableToObjects(rows[0] || [], rows.slice(1));
     }
+    if (format === 'polaris-cast') {
+      // Project:Polaris の cast.js（window.PolarisRoster=[...]）
+      const a = JSON.parse(text.slice(text.indexOf('['), text.lastIndexOf(']') + 1));
+      return a.map(c => {
+        const o = {
+          '番号': c.no, '名前': c.name, '読み': c.kana, '誕生日': c.birth, '身長': String(c.height || '').replace(/cm$/i, ''),
+          '画像URL': c.art ? new URL(c.art, 'https://polaris.goyoota.workers.dev/').href : '', 'ひとこと': c.quote, '説明': c.bio,
+          '色': c.color, 'テーマソング': c.track,
+        };
+        (Array.isArray(c.stats) ? c.stats : []).forEach((v, i) => { o['@stat' + i] = v; });
+        for (const k in o) o[k] = String(o[k] ?? '').trim();
+        return o;
+      });
+    }
     const j = JSON.parse(text);
     if (format === 'gas-table') {
       const t = (j.data && j.data.members) || j.members || j;
@@ -75,7 +89,9 @@
   }
   async function fetchSource(src) {
     let lastErr;
-    for (const f of src.fetch || []) {
+    const list = (src.fetch || []).filter(f => f.browser !== false); // browser:false はGitHub Actionsだけで取得（CORSで読めないもの）
+    if (!list.length) { const e = new Error('snapshot-only'); e.snapshotOnly = true; throw e; }
+    for (const f of list) {
       try {
         const r = await withTimeout(fetch(f.url, { cache: 'no-store' }), 20000);
         if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -251,12 +267,14 @@
       const name = pick(row, 'name');
       if (!name) continue;
       stat.rows++;
-      const vals = F.stats.map(n => num(row[n]));
-      const iq = num(pick(row, 'iq'));
-      if (!vals.every(Number.isFinite) || !Number.isFinite(iq)) { stat.noStats++; continue; }
+      const names = src.stats || F.stats;
+      const vals = names.map((n, i) => num(row[n] != null && row[n] !== '' ? row[n] : row['@stat' + i]));
+      const useIq = src.iq !== false;
+      const iq = useIq ? num(pick(row, 'iq')) : null;
+      if (!vals.every(Number.isFinite) || (useIq && !Number.isFinite(iq))) { stat.noStats++; continue; }
       const sum5 = vals.reduce((a, b) => a + b, 0);
       let total = num(pick(row, 'total'));
-      if (!Number.isFinite(total)) total = sum5 * iq / 100;
+      if (!Number.isFinite(total)) total = useIq ? sum5 * iq / 100 : sum5;
       let no = pick(row, 'no') || String(stat.rows);
       while (seen.has(no)) no += '_';
       seen.add(no);
@@ -268,6 +286,7 @@
         name,
         yomi: pick(row, 'yomi').replace(/　/g, ' '),
         five: vals,
+        statNames: names,
         iq, sum5, total,
         totalLabel: src.totalLabel || '総合評価',
         team: pick(row, 'team'),
@@ -350,7 +369,7 @@
       const [d, il] = await Promise.allSettled([fetchSource(s), fetchIllustList(s)]);
       const st = state[s.id];
       if (d.status === 'fulfilled') { st.format = d.value.format; st.text = d.value.text; st.live = true; st.at = Date.now(); st.error = null; }
-      else st.error = 'データ取得失敗';
+      else st.error = d.reason && d.reason.snapshotOnly ? null : 'データ取得失敗';
       if (il.status === 'fulfilled') st.illust = il.value;
       if (d.status === 'fulfilled' || il.status === 'fulfilled') {
         LS.set(cacheKey(s.id), JSON.stringify({ format: st.format, text: st.text, illust: st.illust, at: st.at || Date.now() }));

@@ -35,6 +35,7 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 | 風神姫プロダクション | 体力・パワー・ガード・コミュ力・学力＋IQ／総合評価 | [サイト](https://yumenyan.github.io/fuujinki/)が読んでいるデータ（GAS → スプレッドシート） |
 | 松電キャラクターズ | 体力・パワー・ガード・コミュ力・学力＋IQ／合計能力値 | [サイト](https://maho0207.github.io/matsuden_characters/)が読んでいるデータ（GAS） |
 | 白鉄ガールズ | 体力・パワー・ガード・コミュ力・学力＋IQ／評価値 | [サイト](https://shirotetsu-shiojima.github.io/shirotetsu-girls/)のCSV |
+| Project:Polaris | 体力・パワー・カリスマ・行動力・頭脳／5ステ合計（IQなし） | [サイト](https://polaris.goyoota.workers.dev/#lineup)が読んでいる `cast.js`（ブラウザからは読めないので、GitHub Actions が3時間ごとに `data/polaris.json` へ保存） |
 
 カードの表記はグループごとに変わります。リア友のキャラは各サイトと同じ「5ステータス＋IQ」で表示し、イラストも各サイトと同じ画像を使います。
 
@@ -75,7 +76,9 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 },
 ```
 
-- `format` は `csv`（表）、`gas-table`（`{cols, rows}` 形式の JSON）、`gas-characters`（松電形式の JSON）に対応しています
+- `format` は `csv`（表）、`gas-table`（`{cols, rows}` 形式の JSON）、`gas-characters`（松電形式の JSON）、`polaris-cast`（Polaris の cast.js）に対応しています
+- ステータス名が違うときは `stats: ['体力', …]`、IQが無いときは `iq: false` を書きます
+- ブラウザから読めない（CORS）取得先は `browser: false` を付けると、GitHub Actions の保存データだけを使います
 - スプレッドシートを使う場合は、共有設定を「リンクを知っている全員が閲覧可」にしてください
 - 図鑑にはグループの絞り込みと、グループ別の達成率が出ます
 
