@@ -53,7 +53,8 @@
     // グループ
     if (srcs.length > 1) {
       for (const s of srcs) add('grp:' + s.src, `「${s.mark}」のキャラ？`, c => c.src === s.src, 'grp');
-      if (srcs.some(isFive) && srcs.some(isRank)) add('grp:friend', 'リア友のオリキャラ？（全界軌跡じゃない）', isFive, 'grp');
+      const mine = srcs.filter(c => c.own || isRank(c)).map(c => c.mark);
+      if (mine.length && mine.length < srcs.length) add('grp:friend', `リア友のオリキャラ？（${mine.join('・')}じゃない）`, c => !(c.own || isRank(c)), 'grp');
     }
 
     // レア度
@@ -98,6 +99,12 @@
     for (const [t, ms] of SEASON) add('bd:s:' + t, `誕生日は${t}？`, c => { const m = monthOf(c); return m ? ms.includes(m) : null; }, 'bd');
     for (let m = 1; m <= 12; m++) add('bd:m' + m, `誕生日は${m}月？`, c => { const x = monthOf(c); return x ? x === m : null; }, 'bdm');
 
+    // ランク（全界軌跡・天鳥界など、ランクがあるグループ）
+    if (cards.some(c => c.rank > 0)) {
+      const L = CFG.rankLabels;
+      for (const r of [3, 4, 5, 6, 7, 8]) add('rk:' + r, `ランクは ${L[r]} 以上？`, c => c.rank > 0 ? c.rank >= r : false, 'rk');
+    }
+
     // イラスト・色違い
     add('img', 'イラストが描かれている？', c => !!c.img);
     add('shiny', '色違い（[CC]）がいる？', c => isRank(c) ? !!c.shiny : false);
@@ -121,9 +128,6 @@
       add('wl:multi', '世界線が2つ以上ある？', c => rk(c) ? (c.worlds.length ? c.worlds.length >= 2 : null) : false, 'wl');
       add('db:s2', '初登場は S2（シーズン2）？', c => rk(c) ? (c.debut ? /^S2/.test(c.debut) : null) : false, 'db');
       for (const ch of ['1章', '2章', '3章']) add('db:s1' + ch, `初登場は S1 の${ch}？`, c => rk(c) ? (c.debut ? c.debut.replace(/\s/g, '') === 'S1-' + ch : null) : false, 'db');
-      // ランク
-      const L = CFG.rankLabels;
-      for (const r of [3, 4, 5, 6, 7, 8]) add('rk:' + r, `ランクは ${L[r]} 以上？`, c => rk(c) ? c.rank >= r : false, 'rk');
       // 種族値
       const ST = ['H', 'A', 'B', 'C', 'D', 'S'];
       const SN = { H: 'H（体力）', A: 'A（攻撃）', B: 'B（防御）', C: 'C（特攻）', D: 'D（特防）', S: 'S（素早さ）' };
@@ -160,6 +164,10 @@
       const lowS = c => c.statNames[c.five.indexOf(Math.min(...c.five))];
       for (const s of sNames) add('fs:top:' + s, `能力値でいちばん高いのは「${s}」？`, c => fv(c) ? topS(c) === s : false, 'fstop');
       for (const s of sNames) add('fs:low:' + s, `能力値でいちばん低いのは「${s}」？`, c => fv(c) ? lowS(c) === s : false, 'fslow');
+      for (const [v, n] of count(c => fv(c) && c.tags ? c.tags : null)) {
+        const lb = (cards.find(c => c.tags && c.tags.includes(v)) || {}).tagLabel || 'タグ';
+        if (n >= 3) add('tg:' + v, `${lb}に「${v}」がある？`, c => c.tags ? c.tags.includes(v) : false, 'tg');
+      }
       const years = [...new Set(cards.map(debutYM).filter(Boolean).map(x => x[0]))].sort();
       for (const y of years) add('dy:' + y, `デビュー（登場）は ${y} 年？`, c => { const d = debutYM(c); return d ? d[0] === y : null; }, 'dy');
       for (const y of years) add('dh:' + y, `デビュー（登場）は ${y} 年の前半（1〜6月）？`, c => { const d = debutYM(c); return d ? d[0] === y && d[1] <= 6 : null; }, 'dy');
@@ -215,10 +223,11 @@
       let rankW = 0;
       for (let i = 0; i < cards.length; i++) if (cards[i].schema !== 'five') rankW += g.w[i];
       const mixed = rankW / tot > 0.08 && rankW / tot < 0.92 && all.some(q => q.tag === 'grp' && !askedIds.has(q.id));
+      const pick = onlyGrp => {
       const scored = [];
       for (const q of all) {
         if (askedIds.has(q.id)) continue;
-        if (mixed && q.tag !== 'grp') continue;
+        if (onlyGrp && q.tag !== 'grp') continue;
         let yes = 0, no = 0;
         for (let i = 0; i < cards.length; i++) {
           const w = g.w[i]; if (!w) continue;
@@ -232,6 +241,10 @@
         if (recentTags.includes(q.tag)) s *= 0.8;
         if (s > 0.02) scored.push({ q, s });
       }
+      return scored;
+      };
+      let scored = pick(mixed);
+      if (!scored.length && mixed) scored = pick(false); // グループの質問で絞れなくなったら普通の質問へ
       if (!scored.length) return null;
       scored.sort((a, b) => b.s - a.s);
       // 上位から少しランダムに選ぶ（毎回同じ質問順にならないように）

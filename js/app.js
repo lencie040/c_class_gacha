@@ -557,12 +557,14 @@
       const p = RATES[r.key] * 100;
       return `<tr><td><i class="rb" data-r="${r.key}">${r.key}</i></td><td>${esc(rankRange(r))}</td><td>${n}体</td><td class="num"><b>${fmtPct(p)}</b></td><td class="num sub">${n ? fmtPct(p / n) : '-'}</td></tr>`;
     }).join('');
-    const fives = CFG.sources.filter(s => s.enabled !== false && s.schema === 'five');
+    const fives = CFG.sources.filter(s => s.enabled !== false && s.schema === 'five' && !s.rankRarity);
+    const ranked = CFG.sources.filter(s => s.enabled !== false && s.schema === 'five' && s.rankRarity);
     const sh = CFG.five.rarityShare;
     let acc = 0;
     const shareTxt = RAR.map(r => { const from = acc; acc += sh[r.key] || 0; return `${r.key} 上位${Math.round(from * 100)}〜${Math.round(acc * 100)}%`; }).join(' / ');
     return `<table class="tbl"><thead><tr><th>レア度</th><th>ランク</th><th>体数</th><th>確率</th><th>1体あたり</th></tr></thead><tbody>${rows}</tbody></table>`
-      + (fives.length ? `<p class="note">ランク欄は lencie のキャラ。${fives.map(s => esc(s.mark)).join('・')}のキャラはランクが無いので、グループ内の総合評価の順位でレア度を決めています（${shareTxt}）。</p>` : '');
+      + (fives.length ? `<p class="note">ランク欄は全界軌跡のキャラ。${fives.map(s => esc(s.mark)).join('・')}のキャラはランクが無いので、グループ内の総合評価の順位でレア度を決めています（${shareTxt}）。</p>` : '')
+      + ranked.map(s => `<p class="note">${esc(s.mark)}のキャラはランクでレア度を決めています（${Object.entries(s.rankRarity).map(([k, v]) => `${esc(k)}→${esc(v)}`).join(' / ')}）。</p>`).join('');
   }
   function renderMore() {
     $('#rateTable').innerHTML = rateTableHTML();
@@ -581,7 +583,7 @@
       const five = m.schema === 'five';
       return `<div class="src"><b style="color:${m.color || '#fff'}">${esc(m.owner)}</b>${m.site ? `<a class="link sub" href="${esc(m.site)}" target="_blank" rel="noopener">${esc(m.site.replace(/^https?:\/\//, ''))} ↗</a>` : ''}
         <span>ガチャ対象 <b>${m.cards}</b>体${five ? '' : `（色違い ${m.shinies}体）`} · イラスト ${m.illust}枚</span>
-        <span class="sub">${five ? `能力値（5ステータス${CFG.sources.find(s => s.id === id)?.iq === false ? '' : '＋IQ'}）方式 · レア度は${esc(CFG.sources.find(s => s.id === id)?.totalLabel || '総合評価')}の順位で決定${m.noStats ? ` · 能力値なし ${m.noStats}体は除外` : ''}` : `除外：種族値なし ${m.noStats}体 / EV・覚醒 ${m.excluded}体${m.noRank ? ` / ランク不明 ${m.noRank}体` : ''}`}</span>
+        <span class="sub">${five ? `能力値（${(CFG.sources.find(s => s.id === id)?.stats || CFG.five.stats).length}ステータス${CFG.sources.find(s => s.id === id)?.iq === false ? '' : '＋IQ'}）方式 · レア度は${CFG.sources.find(s => s.id === id)?.rankRarity ? 'ランク' : esc(CFG.sources.find(s => s.id === id)?.totalLabel || '総合評価') + 'の順位'}で決定${m.noStats ? ` · 能力値なし ${m.noStats}体は除外` : ''}` : `除外：種族値なし ${m.noStats}体 / EV・覚醒 ${m.excluded}体${m.noRank ? ` / ランク不明 ${m.noRank}体` : ''}`}</span>
         <span class="sub">${m.live ? '✅ 最新データ' : CFG.sources.find(s => s.id === id)?.fetch?.every(f => f.browser === false) ? '💾 自動更新データ（3時間ごと）' : '💾 保存データ'}${at ? `（${at.getMonth() + 1}/${at.getDate()} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')} 取得）` : '（同梱データ）'}${m.error && !m.live ? ' · ' + esc(m.error) : ''}</span></div>`;
     }).join('');
     $('#optSound').checked = S.opt.sound;
@@ -608,7 +610,7 @@
       if (Z.own === 'shiny' && !so) return false;
       if (q) {
         const known = o || so;
-        const hay = (known ? [c.name, c.yomi, c.no, c.types.join(' '), c.tribe, c.rankLabel, c.rarity, c.team, c.term, c.world, c.mark, c.owner] : [c.no, c.rarity, c.mark, c.owner]).filter(Boolean).join(' ').toLowerCase();
+        const hay = (known ? [c.name, c.yomi, c.no, c.types.join(' '), c.tribe, c.rankLabel, c.rarity, c.team, c.term, c.world, c.mark, c.owner, c.rankName, (c.tags || []).join(' ')] : [c.no, c.rarity, c.mark, c.owner]).filter(Boolean).join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -735,12 +737,15 @@
       <table class="d-tbl">
         ${row('グループ', `<span style="color:${c.ownerColor}">${esc(c.owner)}</span>${src.site ? ` <a class="link" href="${esc(src.site)}" target="_blank" rel="noopener">サイト ↗</a>` : ''}`)}
         ${row('番号', esc(c.no))}
+        ${row('ランク', esc(c.rankName))}
         ${row('所属', esc(c.team))}${row('期', esc(c.term))}${row('世界', c.world && c.world !== '—' ? esc(c.world) : '')}
+        ${row(esc(c.tagLabel || 'タグ'), esc((c.tags || []).join(' / ')))}
         ${row('能力値', (c.statNames || CFG.five.stats).map((s, i) => `${esc(s)} ${fmtN(c.five[i])}`).join(' / ') + (Number.isFinite(c.iq) ? ` / IQ ${fmtN(c.iq)}` : ''))}
         ${row(esc(c.totalLabel), `<b>${fmtN(c.total)}</b>（グループ内 ${c.place}位 / ${n}人）`)}
         ${row('誕生日', esc(c.birthday))}${row('身長', Number.isFinite(c.height) ? c.height + 'cm' : '')}${row('登場', esc(c.debut))}
         ${row('ひとこと', c.quote ? `「${esc(c.quote)}」` : '')}
         ${row('説明', esc(c.desc))}
+        ${(c.extra || []).map(([k, v]) => row(esc(k), esc(v))).join('')}
       </table>`;
       $('#dPrev').disabled = dIdx <= 0;
       $('#dNext').disabled = dIdx >= dList.length - 1;

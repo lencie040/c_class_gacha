@@ -105,6 +105,39 @@ window.GACHA_CONFIG = {
       totalLabel: '5ステ合計',
       statMax: 100,
     },
+    {
+      id: 'tenchokai',
+      owner: '天鳥界',
+      mark: '天鳥界',
+      color: '#46d39a',
+      palette: ['#1fae7a', '#b8f5d8', '#0b6146'],
+      enabled: true,
+      own: true,            // lencie 自身のオリキャラ（アキネイターの「リア友？」で使う）
+      schema: 'five',
+      fetch: [
+        { format: 'csv', url: 'https://docs.google.com/spreadsheets/d/1jDMdhJKtdbUW_GXH8Ww3x46e2sl1Op1OxqmsD4X-dQQ/export?format=csv&gid=0', check: 'キャラID' },
+        { format: 'csv', url: 'https://docs.google.com/spreadsheets/d/1jDMdhJKtdbUW_GXH8Ww3x46e2sl1Op1OxqmsD4X-dQQ/gviz/tq?tqx=out:csv&gid=0', check: 'キャラID' },
+      ],
+      // イラスト：oc_zukan リポジトリの「天鳥界」フォルダに「キャラID.png」（1.png / 0001.png など）で置く。
+      // シートに「画像URL」列を作ってリンクを貼ってもOK（そっちが優先）
+      illust: { repo: 'lencie040/oc_zukan', branch: 'main', path: '天鳥界' },
+      columns: { no: 'キャラID', name: 'キャラ名', yomi: 'キャラ読み', rank: 'ランク', team: '国', world: '世界線', total: '合計', img: '画像URL' },
+      stats: ['体力', '攻撃力', '防御力', 'コミュ力', '素早さ', '知能'],
+      iq: false,
+      totalLabel: '合計',
+      statMax: 150,
+      // ランク → レア度（ランクが空のキャラは合計の順位で決める）
+      rankRarity: { E: 'N', D: 'N', C: 'R', B: 'SR', A: 'SSR', S: 'SSR', SS: 'UR', SSS: 'LR' },
+      tags: { label: '属性', cols: ['属性1', '属性2'] },   // カードに出すタグ
+      details: [                                            // 詳細画面に出す項目 [見出し, 列名（複数可）, つなぎ文字]
+        ['コスト', 'コスト'],
+        ['出身', ['惑星', '星系', '銀河'], ' / '],
+        ['アクティブスキル', 'アクティブスキル'],
+        ['パッシブスキル', 'パッシブスキル'],
+        ['スペシャルスキル', 'スペシャルスキル'],
+        ['専用武器', '専用武器'],
+      ],
+    },
   ],
 
   /* 5ステータス方式の共通設定 */

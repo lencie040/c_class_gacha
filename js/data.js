@@ -106,8 +106,9 @@
   async function fetchIllustList(src) {
     const il = src.illust;
     if (!il) return [];
-    const u = `https://api.github.com/repos/${il.repo}/contents/${il.path}?ref=${encodeURIComponent(il.branch || 'main')}`;
+    const u = `https://api.github.com/repos/${il.repo}/contents/${encPath(il.path)}?ref=${encodeURIComponent(il.branch || 'main')}`;
     const r = await withTimeout(fetch(u, { headers: { Accept: 'application/vnd.github+json' } }), 15000);
+    if (r.status === 404) return []; // フォルダがまだ無い
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
     if (!Array.isArray(j)) throw new Error('形式エラー');
@@ -137,9 +138,10 @@
     }
     return best;
   }
+  function encPath(p) { return String(p || '').replace(/^\/|\/$/g, '').split('/').map(encodeURIComponent).join('/'); }
   function illustUrl(src, file) {
     const il = src.illust;
-    const path = il.path ? il.path.replace(/^\/|\/$/g, '') + '/' : '';
+    const path = il.path ? encPath(il.path) + '/' : '';
     return `https://raw.githubusercontent.com/${il.repo}/${il.branch || 'main'}/${path}${encodeURIComponent(file)}`;
   }
   /* シートに書かれた画像URLを、そのまま表示できる形に（各サイトと同じ変換） */
@@ -170,7 +172,7 @@
     return r ? r.key : null;
   }
   const STAT_KEYS = ['H', 'A', 'B', 'C', 'D', 'S'];
-  const srcBase = src => ({ src: src.id, owner: src.owner, mark: src.mark || src.owner, ownerColor: src.color, palette: src.palette || null, schema: src.schema || 'rank' });
+  const srcBase = src => ({ src: src.id, owner: src.owner, mark: src.mark || src.owner, ownerColor: src.color, palette: src.palette || null, schema: src.schema || 'rank', own: !!src.own });
 
   /* ===== 種族値＋ランク方式（lencie） ===== */
   function rankRowToCard(src, cols, row, ilMap) {
@@ -251,7 +253,7 @@
   }
 
   /* ===== 5ステータス＋IQ方式（リア友） ===== */
-  function buildFiveSource(src, rows) {
+  function buildFiveSource(src, rows, illust) {
     const F = CFG.five;
     const cols = Object.assign({}, F.columns, src.columns || {});
     const pick = (row, key) => {
@@ -263,6 +265,17 @@
     const stat = { rows: 0, noStats: 0, excluded: 0, noRank: 0, shinies: 0 };
     const cards = [];
     const seen = new Set();
+    // イラスト置き場（GitHub のフォルダ）：ファイル名は 番号（1 / 01 / 001 / 0001）かキャラ名
+    const ilMap = src.illust ? illustMap(illust) : null;
+    const ilFind = (no, name) => {
+      if (!ilMap) return null;
+      const keys = [no, name];
+      if (/^\d+$/.test(no)) for (const w of [2, 3, 4]) keys.push(no.padStart(w, '0'));
+      for (const k of keys) { const f = ilMap.get(k); if (f) return illustUrl(src, f.n); }
+      return null;
+    };
+    const L = CFG.rankLabels;
+    const cell = (row, c) => [].concat(c || []).map(k => String(row[k] ?? '').trim()).filter(x => x && x !== '-');
     for (const row of rows) {
       const name = pick(row, 'name');
       if (!name) continue;
@@ -280,6 +293,8 @@
       seen.add(no);
       const parts = name.split(/[\s　]+/);
       const term = pick(row, 'term');
+      const rankName = String(pick(row, 'rank')).normalize('NFKC').trim().toUpperCase();
+      const rank = L.indexOf(rankName);
       cards.push(Object.assign(srcBase(src), {
         id: src.id + ':' + no,
         no,
@@ -300,7 +315,12 @@
         leader: row['リーダー'] === '1',
         kanji: (parts[1] || parts[0] || '？').charAt(0),
         colors: [], types: [],
-        img: imgUrl(pick(row, 'img')) || null,
+        rankName: rank > 0 ? rankName : '',
+        rank: rank > 0 ? rank : 0,
+        tags: src.tags ? cell(row, src.tags.cols) : null,
+        tagLabel: src.tags ? src.tags.label : '',
+        extra: (src.details || []).map(([label, c, sep]) => [label, cell(row, c).join(sep || ' / ')]).filter(x => x[1]),
+        img: imgUrl(pick(row, 'img')) || ilFind(no, name) || null,
       }));
     }
     // ステータスのバーの上限
@@ -315,12 +335,12 @@
       const p = (i + 0.5) / n;
       let acc = 0, key = order[order.length - 1];
       for (const k of order) { acc += share[k] || 0; if (p <= acc) { key = k; break; } }
+      if (src.rankRarity && c.rankName && order.includes(src.rankRarity[c.rankName])) key = src.rankRarity[c.rankName];
       if (c.leader && src.leaderRarity && order.indexOf(src.leaderRarity) < order.indexOf(key)) key = src.leaderRarity;
       const ov = src.rarityOverride && src.rarityOverride[c.name];
       if (ov && order.includes(ov)) key = ov;
       c.rarity = key;
       c.place = i + 1;
-      c.rank = 0;
       c.rankLabel = c.mark;
       c.statMax = max;
     });
@@ -332,7 +352,7 @@
   function buildSource(src, snap) {
     let rows = [];
     try { rows = snap && snap.text ? rowsFrom(snap.format, snap.text) : []; } catch (e) { rows = []; }
-    return (src.schema === 'five') ? buildFiveSource(src, rows) : buildRankSource(src, rows, snap && snap.illust);
+    return (src.schema === 'five') ? buildFiveSource(src, rows, snap && snap.illust) : buildRankSource(src, rows, snap && snap.illust);
   }
 
   /* ---------- 公開API ---------- */

@@ -37,6 +37,7 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 | 松電キャラクターズ | 体力・パワー・ガード・コミュ力・学力＋IQ／合計能力値 | [サイト](https://maho0207.github.io/matsuden_characters/)が読んでいるデータ（GAS） |
 | 白鉄ガールズ | 体力・パワー・ガード・コミュ力・学力＋IQ／評価値 | [サイト](https://shirotetsu-shiojima.github.io/shirotetsu-girls/)のCSV |
 | Project:Polaris | 体力・パワー・カリスマ・行動力・頭脳／5ステ合計（IQなし） | [サイト](https://polaris.goyoota.workers.dev/#lineup)が読んでいる `cast.js`（ブラウザからは読めないので、GitHub Actions が3時間ごとに `data/polaris.json` へ保存） |
+| 天鳥界（lencie） | 体力・攻撃力・防御力・コミュ力・素早さ・知能／合計＋ランク | [スプレッドシート](https://docs.google.com/spreadsheets/d/1jDMdhJKtdbUW_GXH8Ww3x46e2sl1Op1OxqmsD4X-dQQ/edit?gid=0)＋[oc_zukan/天鳥界](https://github.com/lencie040/oc_zukan/tree/main/%E5%A4%A9%E9%B3%A5%E7%95%8C) |
 
 カードの表記はグループごとに変わります。リア友のキャラは各サイトと同じ「5ステータス＋IQ」で表示し、イラストも各サイトと同じ画像を使います。
 
@@ -45,6 +46,11 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 - **EV**（全界番号が `EV-` で始まる）と **覚醒**（`[覚醒]`）は出ません
 - **`[CC]` は色違い** として扱います。元のキャラが出たとき、超低確率（初期値 1%）で色違いになります
 - イラストは全界番号で自動的に探します（`0001.png` など）。色違いの絵（`0001[CC].png`）が無いときは、元の絵の色を変えて表示します
+
+### 天鳥界（lencie）のキャラ
+- **ランクでレア度を決めます**：E・D→N、C→R、B→SR、A・S→SSR、SS→UR、SSS→LR（`sources[].rankRarity` で変更可。ランクが空のキャラは合計の順位で決めます）
+- イラストは [oc_zukan](https://github.com/lencie040/oc_zukan) の **`天鳥界` フォルダ** に **キャラID の名前**（`1.png` / `0001.png` など。キャラ名でもOK）で置くと自動で使われます。シートに「画像URL」列を作ってリンクを貼った場合はそちらが優先です
+- 属性1・2 はカードのタグに、コスト・出身・スキル・専用武器は図鑑の詳細に出ます
 
 ### リア友のキャラ
 - ランクが無いので、**グループ内の総合評価（合計能力値・評価値）の順位**でレア度を決めます
@@ -78,7 +84,11 @@ C組のオリキャラが当たる、TCGパック風のガチャです。GitHub 
 ```
 
 - `format` は `csv`（表）、`gas-table`（`{cols, rows}` 形式の JSON）、`gas-characters`（松電形式の JSON）、`polaris-cast`（Polaris の cast.js）に対応しています
-- ステータス名が違うときは `stats: ['体力', …]`、IQが無いときは `iq: false` を書きます
+- ステータス名が違うときは `stats: ['体力', …]`（6つ以上もOK）、IQが無いときは `iq: false` を書きます
+- ランクの列があるなら `columns.rank` と `rankRarity: { E: 'N', … }` でランクからレア度を決められます
+- イラストを GitHub のフォルダに置くなら `illust: { repo: 'ユーザー/リポジトリ', branch: 'main', path: 'フォルダ' }`（ファイル名は番号かキャラ名。フォルダがまだ無くてもエラーにはなりません）
+- カードのタグは `tags: { label: '属性', cols: ['属性1', '属性2'] }`、図鑑の詳細に足したい項目は `details: [['見出し', '列名'], …]`
+- 自分のオリキャラのグループには `own: true` を付けます（アキネイターの「リア友のオリキャラ？」の答えに使います）
 - ブラウザから読めない（CORS）取得先は `browser: false` を付けると、GitHub Actions の保存データだけを使います
 - スプレッドシートを使う場合は、共有設定を「リンクを知っている全員が閲覧可」にしてください
 - 図鑑にはグループの絞り込みと、グループ別の達成率が出ます

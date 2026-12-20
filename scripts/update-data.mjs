@@ -27,13 +27,17 @@ for (const s of cfg.sources.filter(x => x.enabled !== false)) {
 
   let illust = old ? old.illust || [] : [];
   if (s.illust) {
-    const u = `https://api.github.com/repos/${s.illust.repo}/contents/${s.illust.path}?ref=${encodeURIComponent(s.illust.branch || 'main')}`;
+    const path = String(s.illust.path || '').replace(/^\/|\/$/g, '').split('/').map(encodeURIComponent).join('/');
+    const u = `https://api.github.com/repos/${s.illust.repo}/contents/${path}?ref=${encodeURIComponent(s.illust.branch || 'main')}`;
     try {
       const r = await fetch(u, { headers: Object.assign({ Accept: 'application/vnd.github+json' }, token ? { Authorization: `Bearer ${token}` } : {}) });
+      if (r.status === 404) { illust = []; console.log(`${s.id}: illust folder not found yet (${s.illust.path})`); }
+      else {
       const j = await r.json();
       if (!Array.isArray(j)) throw new Error(JSON.stringify(j).slice(0, 200));
       illust = j.filter(x => x.type === 'file').map(x => x.name).sort();
       console.log(`${s.id}: illust OK (${illust.length} files)`);
+      }
     } catch (e) { console.error(`${s.id}: illust FAILED`, e.message); failed++; }
   }
   const data = got || (old && { format: old.format, text: old.text });

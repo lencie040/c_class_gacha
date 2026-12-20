@@ -56,14 +56,14 @@
       const v = c.five[i];
       return `<div class="st"><b>${esc(n)}</b><i style="--v:${Math.min(1, v / c.statMax).toFixed(3)}"></i><span>${fmtNum(v, 0)}</span></div>`;
     }).join('') + (hasIq ? `<div class="st iq"><b>IQ</b><i style="--v:${Math.min(1, Math.max(0, (c.iq - 60) / 140)).toFixed(3)}"></i><span>${fmtNum(c.iq, 0)}</span></div>` : '');
-    const tags = [c.team, c.term, c.world].filter(t => t && t !== '—').map(t => `<span class="ty tag">${esc(t)}</span>`).join('');
+    const tags = (c.tags || [c.team, c.term, c.world]).filter(t => t && t !== '—').map(t => `<span class="ty tag">${esc(t)}</span>`).join('');
     return `<div class="card five${opts.cls ? ' ' + opts.cls : ''}" data-r="${r}" data-id="${esc(c.id)}" data-src="${esc(c.src)}" style="${styleVars(c)};--oc:${c.ownerColor || '#fff'}">
   <div class="c-frame">
     <div class="c-panel">
       <div class="c-head">
         <span class="c-rb">${r}</span>
         <span class="c-name" style="--nl:${nameLen(c.name).toFixed(2)}">${esc(c.name)}</span>
-        <span class="c-rank grp"><small>No.</small>${esc(c.no)}</span>
+        ${c.rankName ? `<span class="c-rank" data-rank="${c.rank}"><small>RANK</small>${esc(c.rankName)}</span>` : `<span class="c-rank grp"><small>No.</small>${esc(c.no)}</span>`}
       </div>
       <div class="c-art"><div class="c-art-bg"></div>${art(c)}<span class="c-no grp-mark">${esc(c.mark)}</span></div>
       <div class="c-types">${tags}</div>

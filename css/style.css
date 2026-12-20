@@ -213,7 +213,7 @@ textarea { width: 100%; margin-top: 10px; font-size: 12px; word-break: break-all
 .card[data-r="SSR"] .c-rb { background: linear-gradient(135deg, #ffb300, #fff27a, #ffb300); color: #5a3300; text-shadow: none; }
 .card[data-r="UR"] .c-rb { background: linear-gradient(135deg, #ff2e63, #ff9a3c); }
 .card[data-r="LR"] .c-rb { background: var(--rainbow); background-size: 200% 100%; animation: slideBg 3s linear infinite; }
-.c-name { flex: 1; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; font-size: min(6.4cqw, calc(66cqw / var(--nl))); text-shadow: 0 .5cqw 1cqw rgba(0, 0, 0, .6); letter-spacing: -.01em; }
+.c-name { flex: 1; min-width: 0; font-weight: 800; white-space: nowrap; overflow: hidden; font-size: min(6.4cqw, calc(55cqw / var(--nl))); text-shadow: 0 .5cqw 1cqw rgba(0, 0, 0, .6); letter-spacing: -.01em; }
 .c-rank { flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1; padding: .8cqw 1.6cqw; border-radius: 1.6cqw; background: rgba(0, 0, 0, .45); border: .4cqw solid rgba(255, 255, 255, .35); font-family: var(--disp); font-size: 5cqw; }
 .c-rank small { font-family: var(--font); font-weight: 800; font-size: 2.2cqw; letter-spacing: .1em; opacity: .75; }
 .c-rank[data-rank="9"], .c-rank[data-rank="10"], .c-rank[data-rank="11"] { color: #ffe36b; border-color: #ffd23a; }
@@ -589,7 +589,7 @@ textarea { width: 100%; margin-top: 10px; font-size: 12px; word-break: break-all
   .qz-slots { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
 }
 
-.c-stats.five.noiq .st:last-child { grid-column: 1 / -1; }
+.c-stats.five.noiq .st:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* ===== 名前当て：モード切り替え ===== */
 .qm-switch { display: flex; gap: 4px; padding: 4px; margin: 4px 0 12px; border-radius: 14px; background: rgba(255, 255, 255, .06); border: 1px solid var(--line); }
