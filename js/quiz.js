@@ -187,7 +187,7 @@
     found = new Set([...found].filter(id => list.some(c => c.id === id)));
     render(state === 'done');
   });
-  window.addEventListener('gacha:tab', e => { if (e.detail === 'quiz' && state !== 'done') setTimeout(() => $('#qzIn').focus(), 50); });
+  window.addEventListener('gacha:tab', e => { if (e.detail === 'quiz' && state !== 'done' && !$('#qzMode').hidden) setTimeout(() => $('#qzIn').focus(), 50); });
 
   function boot() {
     init();

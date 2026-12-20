@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261216b">
+<link rel="stylesheet" href="css/style.css?v=20261220a">
 </head>
 <body>
 <div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -80,6 +80,20 @@
 
   <!-- ===== 名前当て ===== -->
   <section id="tab-quiz" class="tab">
+    <div class="qm-switch" role="tablist">
+      <button class="qm-btn on" data-m="quiz">キャラ言えるかな</button>
+      <button class="qm-btn" data-m="aki">アキネイター</button>
+    </div>
+    <div id="akMode" hidden>
+      <div class="panel ak">
+        <div class="ak-stage">
+          <div class="ak-orb" id="akOrb" aria-hidden="true"><i></i><b>?</b></div>
+          <div class="ak-bubble" id="akBubble"></div>
+        </div>
+        <div id="akBody"></div>
+      </div>
+    </div>
+    <div id="qzMode">
     <div class="panel qz-info">
       <div class="qz-head">
         <h2>キャラ言えるかな？</h2>
@@ -102,6 +116,7 @@
       <input type="text" id="qzIn" placeholder="キャラの名前を入力" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
     </div>
     <div id="qzGrid"></div>
+    </div>
   </section>
 
   <!-- ===== その他 ===== -->
@@ -180,11 +195,12 @@
 <div class="toast" id="toast"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
-<script src="js/config.js?v=20261216b"></script>
-<script src="js/sfx.js?v=20261216b"></script>
-<script src="js/data.js?v=20261216b"></script>
-<script src="js/cards.js?v=20261216b"></script>
-<script src="js/app.js?v=20261216b"></script>
-<script src="js/quiz.js?v=20261216b"></script>
+<script src="js/config.js?v=20261220a"></script>
+<script src="js/sfx.js?v=20261220a"></script>
+<script src="js/data.js?v=20261220a"></script>
+<script src="js/cards.js?v=20261220a"></script>
+<script src="js/app.js?v=20261220a"></script>
+<script src="js/aki.js?v=20261220a"></script>
+<script src="js/quiz.js?v=20261220a"></script>
 </body>
 </html>
